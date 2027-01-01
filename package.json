@@ -1,0 +1,18 @@
+{
+  "name": "browser-station",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "browsers": "node install.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@puppeteer/browsers": "2.10.6",
+    "puppeteer-core": "24.16.0",
+    "ws": "8.23.4"
+  }
+}

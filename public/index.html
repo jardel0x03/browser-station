@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browser Station</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<header>
+<strong><span class="logo" aria-hidden="true"><span class="smile"></span></span> Browser Station</strong>
+<div class="toolbar">
+<label><span data-i18n="浏览器">Browser</span> <select id="engine"><option value="chrome">Chrome</option><option value="firefox">Firefox</option></select></label>
+<label><span data-i18n="版本">Version</span> <select id="version"></select></label>
+<label id="startupLabel" hidden><span data-i18n="启动方式">Startup</span> <select id="startup">
+<option value="auto" data-i18n="自动启动">Auto start</option>
+<option value="manual" data-i18n="手动启动">Manual start</option>
+<option value="temporary" data-i18n="临时会话">Temporary</option>
+</select></label>
+<label id="profileLabel" hidden><span data-i18n="分组配置">Group profile</span> <input id="profile" maxlength="32" placeholder="Automatic" data-i18n-placeholder="自动生成" title="Reuse this profile with the same browser and version to keep your data." data-i18n-title="同一浏览器和版本使用相同配置名可保留数据" autocomplete="off"></label>
+<label><span data-i18n="标题">Title</span> <input id="tabTitle" autocomplete="off" placeholder="Optional" data-i18n-placeholder="可选"></label>
+<button id="add" class="icon" title="Add browser" data-i18n-title="添加浏览器" aria-label="Add browser" data-i18n-aria-label="添加浏览器" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+</div>
+<div class="tools">
+<label id="streamLabel" hidden><span data-i18n="视频流">Stream</span> <select id="streamMode">
+  <option value="h264" data-i18n="H.264 · 省带宽">H.264 · Less data</option>
+  <option value="mjpeg" data-i18n="图片流 · 低延迟">MJPEG · Low latency</option>
+</select></label>
+<label><span data-i18n="画质">Quality</span> <select id="quality"><option value="low" data-i18n="省流">Data saver</option><option value="normal" selected data-i18n="均衡">Balanced</option><option value="high" data-i18n="高清">High</option></select></label>
+<button id="record" class="icon" title="Start recording" data-i18n-title="开始录制" aria-label="Start recording" data-i18n-aria-label="开始录制" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="off" cx="12" cy="12" r="4" fill="currentColor" stroke="none"/><rect class="on" x="8" y="8" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span id="elapsed"></span></button>
+<button id="library" class="icon" title="Recordings" data-i18n-title="我的录像" aria-label="Recordings" data-i18n-aria-label="我的录像" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M6 3h12M10 10.5v6l5-3z"/></svg></button>
+<button id="sound" class="icon" title="Unmute" data-i18n-title="开启声音" aria-label="Unmute" data-i18n-aria-label="开启声音" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="M16 9.5l5 5m0-5-5 5"/><path class="on" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></button>
+<div class="preferences">
+<select id="theme" aria-label="Theme" data-i18n-aria-label="主题" title="Theme" data-i18n-title="主题">
+  <option value="contrast" data-i18n="高对比度">High contrast</option>
+  <option value="purple" data-i18n="紫白" selected>Purple &amp; white</option>
+  <option value="pink" data-i18n="粉白">Pink &amp; white</option>
+  <option value="dark" data-i18n="暗色">Dark</option>
+</select>
+<select id="language" aria-label="Language" data-i18n-aria-label="语言" title="Language" data-i18n-title="语言"><option value="en">English</option><option value="ja">日本語</option><option value="zh-CN">中文</option></select>
+</div>
+<button id="logout" data-i18n="退出登录">Sign out</button>
+</div>
+</header>
+<div class="shelf">
+<button id="bookmarks" title="Add and manage bookmarks" data-i18n-title="添加和管理书签"><span>★</span> <span data-i18n="书签">Bookmarks</span> ＋</button>
+<div id="links"></div>
+</div>
+<main>
+<nav></nav>
+<form hidden>
+<button type="button" id="closePopup" data-act="closePopup" title="Close pop-up and return" data-i18n-title="关闭弹窗并返回上一页" aria-label="Close pop-up" data-i18n-aria-label="关闭弹窗" hidden>×</button>
+<button type="button" data-act="back" title="Back" data-i18n-title="后退">←</button>
+<button type="button" data-act="forward" title="Forward" data-i18n-title="前进">→</button>
+<button type="button" data-act="reload" title="Reload" data-i18n-title="刷新">↻</button>
+<input autocomplete="off" placeholder="Enter a web address and press Enter" data-i18n-placeholder="输入网站地址，按 Enter 访问" aria-label="URL" data-i18n-aria-label="网址">
+<button type="submit" class="go" title="Go" data-i18n-title="跳转" aria-label="Go" data-i18n-aria-label="跳转">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 12h16m-7-7 7 7-7 7"/>
+  </svg>
+</button>
+</form>
+<section>
+<article>
+<svg class="frog" viewBox="0 0 240 160" width="220" aria-hidden="true">
+<ellipse cx="120" cy="143" rx="84" ry="8" fill="var(--selected)"/>
+<g fill="#ffcb70"><path d="M25 35l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM203 17l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></g>
+<rect x="56" y="23" width="147" height="104" rx="17" fill="var(--back-card)" transform="rotate(7 130 75)"/>
+<rect x="39" y="35" width="158" height="107" rx="17" fill="var(--paper)" stroke="var(--accent)" stroke-width="4"/>
+<path d="M40 62H196" stroke="var(--accent)" stroke-width="3"/>
+<circle cx="55" cy="49" r="4" fill="#ff94ac"/><circle cx="68" cy="49" r="4" fill="#ffce76"/><circle cx="81" cy="49" r="4" fill="#67d3b2"/>
+<path d="M75 102C68 73 98 63 111 85Q118 84 125 85C138 63 168 73 161 102C185 147 51 147 75 102Z" fill="var(--frog)" stroke="var(--frog-line)" stroke-width="3"/>
+<g fill="white"><circle cx="93" cy="92" r="13"/><circle cx="143" cy="92" r="13"/></g>
+<g fill="#14362b"><circle cx="95" cy="93" r="7"/><circle cx="141" cy="93" r="7"/></g>
+<g fill="white"><circle cx="97" cy="90" r="2.5"/><circle cx="143" cy="90" r="2.5"/></g>
+<g fill="#ff9da7"><ellipse cx="89" cy="113" rx="8" ry="4"/><ellipse cx="147" cy="113" rx="8" ry="4"/></g>
+<path d="M104 112Q118 126 132 112" fill="none" stroke="#14362b" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
+<h2 data-i18n="今天想去哪里？">Where to today?</h2>
+<p data-i18n="选择浏览器后点击「添加」，也可以直接打开书签。">Choose a browser and press +, or open a bookmark.</p>
+<button id="start" class="icon" title="Add browser" data-i18n-title="添加浏览器" aria-label="Add browser" data-i18n-aria-label="添加浏览器" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+</article>
+<div id="desktop" hidden></div>
+<img hidden tabindex="0" draggable="false" alt="Remote browser screen" data-i18n-alt="远程浏览器画面">
+</section>
+<aside id="clockStatus" hidden aria-live="polite"></aside>
+<div class="statusBar">
+  <footer>No browsers running</footer>
+  <div id="resources" hidden></div>
+</div>
+</main>
+<div id="tabMenu" hidden>
+<button id="sleepTab" hidden>Sleep</button>
+<button id="restartTab" hidden data-i18n="重新启动">Restart</button>
+<button id="autoTab" hidden></button>
+<button id="hideTab">Hide</button>
+<button id="shareTab" data-i18n="分享链接">Share link</button>
+<button id="menuRecord" hidden>Start recording</button>
+<button id="notify" hidden>Email alerts</button>
+<button id="deleteTab" hidden data-i18n="删除">Delete</button>
+</div>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle">
+<form class="panel" id="deleteForm">
+<strong id="deleteTitle" data-i18n="删除此标签？">Delete this tab?</strong>
+<b id="deleteName"></b>
+<small data-i18n="默认保留浏览器数据。使用相同的浏览器、版本和分组配置可重新打开。">By default, your profile is kept. Reuse the same browser, version and group profile to reopen it.</small>
+<input id="deleteProfile" readonly aria-label="Group profile" data-i18n-aria-label="分组配置">
+<label class="purge"><input id="purge" type="checkbox"><span data-i18n="同时永久删除此配置的登录信息、历史记录和网站数据">Permanently delete sign-ins, history and site data for this profile too</span></label>
+<div class="row"><button type="button" id="cancelDelete" data-i18n="取消">Cancel</button><button id="confirmDelete" data-i18n="删除">Delete</button></div>
+</form>
+</dialog>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+  <form id="shareForm" class="panel">
+    <div class="row"><strong id="shareTitle" data-i18n="分享链接">Share link</strong><button id="shareClose" type="button" aria-label="Close" data-i18n-aria-label="关闭">×</button></div>
+    <b id="shareName"></b>
+    <small data-i18n="持有链接的人可以查看整个标签画面，包括弹窗。仅限观看，无声音和操作权限。">Anyone with the link can watch this entire tab, including pop-ups. No audio or controls.</small>
+    <label><span data-i18n="有效期（分钟，1–1440）">Duration in minutes (1–1440)</span><input id="shareMinutes" type="number" min="1" max="1440" step="1" required value="10"></label>
+    <div id="linkDetails" hidden>
+      <label><span id="expires"></span><input id="shareUrl" readonly aria-label="Share link" data-i18n-aria-label="分享链接"></label>
+      <div class="row"><button type="button" id="revoke" data-i18n="撤销分享">Revoke link</button><button id="copyLink" type="button" data-i18n="复制链接">Copy link</button></div>
+      <small data-i18n="重新生成链接后，当前观看者将断开连接。">Replacing the link disconnects current viewers.</small>
+    </div>
+    <small hidden id="localOnly" data-i18n="此链接仅限本机访问。跨设备分享请通过局域网地址打开工作台。">Local link only. Open the workspace using its LAN address to share across devices.</small>
+    <span role="alert" id="shareError"></span>
+    <button class="primary" id="generate" disabled data-i18n="生成链接">Create link</button>
+  </form>
+</dialog>
+<dialog id="files">
+<div class="panel">
+<div class="row"><strong data-i18n="我的录像">Recordings</strong><button id="filesClose" aria-label="Close" data-i18n-aria-label="关闭">×</button></div>
+<small data-i18n="每个标签独立录制，包含桌面声音。切换和隐藏不会中断录制。">Each tab records separately with desktop audio. Recording continues when you switch or hide tabs.</small>
+<div id="fileList"></div>
+</div>
+</dialog>
+<dialog id="bookDialog">
+  <form id="bookForm" class="panel">
+    <div class="row"><strong data-i18n="我的书签">My bookmarks</strong><button type="button" id="bookClose" aria-label="Close" data-i18n-aria-label="关闭">×</button></div>
+    <label><span data-i18n="名称">Name</span> <input id="bookName" maxlength="60" placeholder="Optional, defaults to the domain" data-i18n-placeholder="可选，默认使用域名"></label>
+    <label><span data-i18n="网址">URL</span> <input id="bookUrl" required maxlength="4096" placeholder="https://example.com" autocomplete="off"></label>
+    <span role="alert" id="bookError"></span>
+    <button class="primary" id="bookSave">Add bookmark</button>
+    <div id="bookList"></div>
+  </form>
+</dialog>
+<dialog id="mailDialog">
+  <form id="mailForm" class="panel">
+    <strong data-i18n="邮件通知">Email alerts</strong>
+    <p id="mailTab"></p>
+    <label><span data-i18n="收件邮箱">Recipient email</span> <input id="recipient" type="email" maxlength="254" placeholder="name@example.com"></label>
+    <small data-i18n="连接持续中断或浏览器无响应时通知。清空地址并保存即可关闭。">Get an alert if the connection drops or the browser stops responding. Clear the address and save to turn alerts off.</small>
+    <span role="alert" id="mailError"></span>
+    <div class="actions"><button type="button" id="mailCancel" data-i18n="取消">Cancel</button><button class="primary" data-i18n="保存">Save</button></div>
+  </form>
+</dialog>
+<select id="picker" aria-label="Page options" data-i18n-aria-label="网页下拉选项" size="2" hidden></select>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form id="editForm" autocomplete="off">
+    <strong id="editorTitle"></strong>
+    <small id="origin"></small>
+    <p id="message"></p>
+    <input id="field" aria-labelledby="editorTitle" autocomplete="off">
+    <datalist id="suggestions"></datalist>
+    <div id="choices"></div>
+    <div class="actions">
+      <button type="button" id="cancel" data-i18n="取消">Cancel</button>
+      <button type="submit" id="confirm">OK</button>
+    </div>
+  </form>
+</dialog>
+<output hidden></output>
+<script src="/i18n.js"></script>
+<script type="module" src="/app.js"></script>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browser Station</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<body class="viewer">
+<header>
+  <strong><span class="logo" aria-hidden="true"><span class="smile"></span></span> Browser Station</strong>
+  <div class="tools">
+    <span data-i18n="仅观看">View only</span>
+    <time id="remaining"></time>
+    <select id="language" aria-label="Language" data-i18n-aria-label="语言"><option value="en">English</option><option value="ja">日本語</option><option value="zh-CN">中文</option></select>
+  </div>
+</header>
+<main>
+  <section>
+    <p role="status" id="viewerStatus" data-i18n="正在连接桌面…">Connecting to desktop…</p>
+    <video hidden muted playsinline disablepictureinpicture></video>
+    <img hidden alt="Remote browser screen" data-i18n-alt="远程浏览器画面">
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script type="module" src="/viewer.js"></script>
+</body></html>

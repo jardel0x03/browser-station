@@ -1,0 +1,55 @@
+services:
+  station:
+    image: &station_image browser-station:local
+    build:
+      context: .
+      args:
+        CHROME_REFRESH: ${CHROME_REFRESH:-stable}
+        FIREFOX_REFRESH: ${FIREFOX_REFRESH:-stable}
+        NODE_IMAGE: ${NODE_IMAGE:-public.ecr.aws/docker/library/node:22-bookworm-slim}
+    init: true
+    restart: unless-stopped
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 45s
+    environment:
+      TZ: ${STATION_TZ:-Asia/Shanghai}
+      ADMIN_USER: ${ADMIN_USER:-jardel}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-mjardel}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SHARE_ORIGIN: ${SHARE_ORIGIN:-}
+      MAX_BROWSER_TABS: ${MAX_BROWSER_TABS:-8}
+      BROWSER_MEMORY_LIMIT: ${BROWSER_MEMORY_LIMIT:-2g}
+      BROWSER_CPU_LIMIT: ${BROWSER_CPU_LIMIT:-2}
+      BROWSER_SHM_SIZE: ${BROWSER_SHM_SIZE:-512m}
+      MEMORY_SLEEP_THRESHOLD: ${MEMORY_SLEEP_THRESHOLD:-85}
+      AUTO_SLEEP_MINUTES: ${AUTO_SLEEP_MINUTES:-0}
+      STATION_DATA: /data
+      STATION_ROLE: manager
+      STATION_IMAGE: *station_image
+      STATION_NETWORK: ${COMPOSE_PROJECT_NAME}_browsers
+    volumes:
+      - station_data:/data
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    ports:
+      - "3210:3210"
+      - "3211:3211"
+    networks: [browsers]
+
+networks:
+  browsers:
+    name: ${COMPOSE_PROJECT_NAME}_browsers
+
+volumes:
+  station_data:
