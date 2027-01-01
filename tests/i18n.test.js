@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {readAsset} from '../src/web/assets.js'
 
@@ -57,13 +57,29 @@ test('nested worker errors, existing alerts and input validation follow the sele
   assert.equal(locale.errorText('Invalid URL'),'Enter a valid value.')
 })
 
-test('literal service errors have translations for the default UI',()=>{
-  const {locale}=page()
-  for(const file of ['server','browser/session','browser/desktop','docker/containers','media/media',
-    'media/recordings','web/admin','web/share','workspace/workspace']){
-    const source=readFileSync('src/'+file+'.js','utf8')
-    for(const [,text] of source.matchAll(/Error\('([^']+)'\)/g)){
-      if(/\p{Script=Han}/u.test(text))assert.doesNotMatch(locale.errorText(text),/\p{Script=Han}/u,file+' '+text)
+test('English service messages and legacy worker messages use the same translations',()=>{
+  const {locale,switchTo}=page()
+  for(const lang of ['ja','zh-CN']){
+    switchTo(lang)
+    for(const [english,legacy] of [
+      ['Start desktop failed: VNC handshake is not ready · Handshake timed out.','启动桌面失败：VNC 握手未就绪 握手超时'],
+      ['Firefox Stable window is not ready','Firefox 正式版 窗口未就绪'],
+      ['Run npm run browsers -- chrome to install the browser.','请先运行 npm run browsers -- chrome 安装浏览器'],
+      ['Xvfb exited (1)','Xvfb 已退出 1'],
+      ['This profile is in use.','此配置正在使用']
+    ]){
+      assert.notEqual(locale.errorText(english),english)
+      assert.equal(locale.errorText(english),locale.errorText(legacy))
+    }
+  }
+})
+
+test('scripts and server code keep Chinese and Japanese text in translations',()=>{
+  for(const dir of ['scripts','src']){
+    for(const file of readdirSync(dir,{recursive:true})){
+      if(!/\.(js|sh)$/.test(file))continue
+      const path=dir+'/'+file
+      assert.doesNotMatch(readFileSync(path,'utf8'),/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,path)
     }
   }
 })

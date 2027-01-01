@@ -16,19 +16,21 @@ def deliver(data):
     message["To"] = data["email"]
     lang = data.get("lang", "en")
     reasons = {
-        "浏览器服务无响应": ("Browser not responding", "ブラウザーが応答していません"),
-        "桌面连接中断": ("Desktop disconnected", "デスクトップの接続が切れました"),
-        "工作台连接中断": ("Station disconnected", "ワークスペースの接続が切れました"),
+        "Browser not responding": ("浏览器服务无响应", "ブラウザーが応答していません"),
+        "Desktop disconnected": ("桌面连接中断", "デスクトップの接続が切れました"),
+        "Station disconnected": ("工作台连接中断", "ワークスペースの接続が切れました"),
     }
     label, reason = data["label"], data["reason"]
+    if lang in ("zh-CN", "ja"):
+        label = label.replace("Firefox Stable", "Firefox 正式版").replace("Firefox (pinned)", "Firefox 固定版")
     if lang == "zh-CN":
+        reason = reasons[reason][0]
         body = f"{label} 持续出现异常（{reason}）。请打开 Browser Station 检查。"
     elif lang == "ja":
         reason = reasons[reason][1]
         body = f"{label} で問題が続いています。{reason}。Browser Station で確認してください。"
     else:
         label = label.replace("Firefox 正式版", "Firefox Stable").replace("Firefox 固定版", "Firefox (pinned)")
-        reason = reasons[reason][0]
         body = f"{label} — {reason}. Open Browser Station to check the session."
     message["Subject"] = "Browser Station · " + reason
     message.set_content(body)

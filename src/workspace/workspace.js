@@ -3,7 +3,7 @@ import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {versions,browsers} from '../browser/versions.js'
 
-const busy='标签正在切换状态，请稍后再试'
+const busy='Tab is busy. Try again shortly.'
 export function createWorkspace(dir,pool,live,{stop,started,protectedTab,idleMinutes=0}){
   const {maxTabs,threshold}=pool.limits
   const file=join(dir,'tabs.json')
@@ -69,13 +69,13 @@ export function createWorkspace(dir,pool,live,{stop,started,protectedTab,idleMin
       while(queue.length){
         const entry=queue.shift()
         try{await start(entry)}
-        catch(error){console.error('恢复标签失败',entry.tab.id,error.message)}
+        catch(error){console.error('Failed to restore tab',entry.tab.id,error.message)}
       }
     }
     await Promise.all([next(),next()])
   }
   async function open(data){
-    if(live.size>=maxTabs)throw Error('已达到浏览器数量上限')
+    if(live.size>=maxTabs)throw Error('Browser tab limit reached')
     const id=randomUUID(),temporary=data.temporary===true
     const config={id,browser:data.browser,version:data.version,
       profile:temporary?'':data.profile||'auto_'+id.replaceAll('-','').slice(0,26),
@@ -86,7 +86,7 @@ export function createWorkspace(dir,pool,live,{stop,started,protectedTab,idleMin
     const volume=pool.volumeName(config)
     for(const item of live.values()){
       if(volume && config.browser===item.config.browser && config.profile===item.config.profile &&
-        config.version===item.config.version)throw Error('此配置正在使用')
+        config.version===item.config.version)throw Error('This profile is in use.')
     }
     const entry=register(config,temporary)
     entry.creating=true
@@ -105,7 +105,7 @@ export function createWorkspace(dir,pool,live,{stop,started,protectedTab,idleMin
     if(data.action==='open')return open(data)
     const {id,action}=data
     const entry=live.get(id)
-    if(!entry)throw Error('标签已关闭')
+    if(!entry)throw Error('Tab closed.')
     const {tab}=entry
     if(action==='preferences'){
       const patch={}
@@ -132,8 +132,8 @@ export function createWorkspace(dir,pool,live,{stop,started,protectedTab,idleMin
         throw error
       }
     }
-    if(tab.temporary && action!=='close')throw Error('临时会话')
-    if(!['close','sleep','restart'].includes(action))throw Error('未知管理操作')
+    if(tab.temporary && action!=='close')throw Error('Temporary session')
+    if(!['close','sleep','restart'].includes(action))throw Error('Unknown management action.')
     tab.lifecycle='stopping'
     try{
       stop(id)

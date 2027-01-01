@@ -18,7 +18,7 @@ export function createShares(now=Date.now){
     return entry
   }
   function create(tab,minutes=10){
-    if(!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error('有效期必须为 1 到 1440 分钟')
+    if(!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error('Choose 1 to 1440 whole minutes.')
     revoke(tab)
     const token=randomBytes(32).toString('hex')
     const entry={tab,token,minutes,expires:now()+minutes*60000,sockets:new Set()}

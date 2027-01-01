@@ -18,7 +18,7 @@ function sendMail(message){
     })
     child.on('error',reject)
     child.stdin.on('error',reject)
-    child.on('close',code=>code===0?resolve():reject(Error('SMTP 邮件发送失败')))
+    child.on('close',code=>code===0?resolve():reject(Error('Failed to send email via SMTP.')))
     child.stdin.end(JSON.stringify(message))
   })
 }
@@ -27,7 +27,7 @@ export function createMonitor(probe,send=sendMail,now=Date.now){
   const entries=new Map()
   function subscribe(id,email,label,lang='en'){
     if(email===''){entries.delete(id);return}
-    if(!validEmail(email))throw Error('请填写有效的收件邮箱')
+    if(!validEmail(email))throw Error('Enter a valid recipient email.')
     entries.set(id,{email,label,lang:['ja','zh-CN'].includes(lang)?lang:'en',last:now(),failures:0,notified:false})
   }
   function heartbeat(ids,broken){
@@ -43,14 +43,14 @@ export function createMonitor(probe,send=sendMail,now=Date.now){
       try{
         const state=await probe(id).catch(()=>'stalled')
         if(entries.get(id)!==item)return
-        const reason=state==='stalled'?'浏览器服务无响应':item.broken?'桌面连接中断':
-          now()-item.last>120000?'工作台连接中断':''
+        const reason=state==='stalled'?'Browser not responding':item.broken?'Desktop disconnected':
+          now()-item.last>120000?'Station disconnected':''
         if(!reason){item.failures=0;item.notified=false;return}
         if(++item.failures<2 || item.notified || now()<(item.retry||0))return
         item.retry=now()+300000
         await send({email:item.email,label:item.label,lang:item.lang,reason})
         item.notified=true
-      }catch(error){console.error('通知失败',error.message)}
+      }catch(error){console.error('Notification failed',error.message)}
       finally{item.busy=false}
     }))
   }

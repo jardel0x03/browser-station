@@ -67,7 +67,7 @@ const assets = new Map(['index.html','app.js','style.css','player.js','i18n.js',
   [i?'/'+file:'/', [ ['text/html','text/javascript','text/css','text/javascript','text/javascript','text/javascript'][i],readAsset(file) ]]))
 async function open({browser,version}) {
 
-  if(sessions.size>=8) throw Error('最多同时打开 8 个标签页')
+  if(sessions.size>=8) throw Error('You can open up to 8 tabs.')
   const id=randomUUID()
   const session={time:Date.now()}
   sessions.set(id,session)
@@ -76,7 +76,7 @@ async function open({browser,version}) {
     const config=local?null:options(browser,version)
     const {default:puppeteer}=await import('puppeteer-core')
     const executablePath=local?undefined:config.executablePath??(await import('@puppeteer/browsers')).computeExecutablePath(config)
-    if(!local && !existsSync(executablePath)) throw Error('请先运行 npm run browsers -- '+browser+' 安装浏览器')
+    if(!local && !existsSync(executablePath)) throw Error('Run npm run browsers -- '+browser+' to install the browser.')
     const env={...process.env}
     for(const key of Object.keys(env))if(/^(ADMIN_|SMTP_|STATION_)/.test(key))delete env[key]
     const instance=session.instance=await puppeteer.launch({browser,executablePath,env,
@@ -93,7 +93,7 @@ async function open({browser,version}) {
     return {id,version:await instance.version(),revision:0}
   } catch(e) {
     await close(id)
-    if(e.code==='ERR_MODULE_NOT_FOUND') throw Error('请先运行 npm install 安装依赖')
+    if(e.code==='ERR_MODULE_NOT_FOUND') throw Error('Run npm install to install dependencies.')
     throw e
   }
 }
@@ -122,7 +122,7 @@ export async function handle(req,res) {
     return capture(res,req.url==='/capture/view'?'normal':req.url.split('/')[2],audioReady && req.url!=='/capture/view')
   if(req.method==='GET' && !['/style.css','/i18n.js','/theme.js'].includes(req.url) && (worker || !auth.get(req))){
     if(req.url==='/' && !worker)return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(loginPage)
-    return res.writeHead(401,{'Content-Type':'application/json'}).end('{"error":"请先登录"}')
+    return res.writeHead(401,{'Content-Type':'application/json'}).end('{"error":"Please sign in first."}')
   }
   if(pool && req.method==='GET'){
     const stream=/^\/stream\/([a-f0-9-]{36})\/(?:(mjpeg)\/)?(low|normal|high)$/.exec(req.url)
@@ -161,13 +161,13 @@ export async function handle(req,res) {
     req.setEncoding('utf8')
     for await(const chunk of req) {
       raw+=chunk
-      if(raw.length>65536) throw Error('输入过长')
+      if(raw.length>65536) throw Error('Input is too long.')
     }
     const data=JSON.parse(raw)
     if(!worker){
       if(data.action==='login'){auth.login(req,res,data);return res.end('{}')}
       const owner=auth.get(req)
-      if(!owner)return res.writeHead(401).end('{"error":"请先登录"}')
+      if(!owner)return res.writeHead(401).end('{"error":"Please sign in first."}')
       if(data.action==='logout'){auth.logout(req,res);return res.end('{}')}
       if(workspace){
         if(data.action==='resources')return res.end(JSON.stringify({
@@ -176,7 +176,7 @@ export async function handle(req,res) {
         if(['open','sleep','wake','restart','close','preferences'].includes(data.action))
           return res.end(JSON.stringify(await workspace.action(data)))
         if(['share','notify','record'].includes(data.action) && live.get(data.id)?.tab.lifecycle!=='running')
-          throw Error('标签未运行')
+          throw Error('Tab is not running')
         if(data.action==='status'){
           const ids=data.ids.slice(0,Math.max(live.size,pool.limits.maxTabs))
           const running=ids.filter(id=>live.get(id)?.tab.lifecycle==='running')
@@ -194,7 +194,7 @@ export async function handle(req,res) {
         }
       }
       if(['share','shareInfo','revokeShare'].includes(data.action)){
-        if(!live.has(data.id))throw Error('标签已关闭')
+        if(!live.has(data.id))throw Error('Tab closed.')
         if(data.action==='share')shares.create(data.id,data.minutes)
         if(data.action==='revokeShare')shares.revoke(data.id)
         const viewerUrl=new URL(req.headers.origin)
@@ -206,7 +206,7 @@ export async function handle(req,res) {
         if(data.action==='records')return res.end(JSON.stringify(recordings.list()))
         if(data.action==='record'){
           const entry=live.get(data.id)
-          if(!entry)throw Error('标签已关闭')
+          if(!entry)throw Error('Tab closed.')
           return res.end(JSON.stringify(await recordings.start(data.id,pool.endpoint(data.id),entry.name)))
         }
         if(data.action==='stopRecord')return res.end(JSON.stringify(recordings.stop(data.id)||{}))
@@ -214,7 +214,7 @@ export async function handle(req,res) {
       }
       if(data.action==='bookmark')return res.end(JSON.stringify(books.save(data)))
       if(data.action==='notify'){
-        if(!smtp || !live.has(data.id))throw Error('邮件服务不可用或会话已结束')
+        if(!smtp || !live.has(data.id))throw Error('Email is unavailable or the session has ended.')
         alerts.subscribe(data.id,data.email,live.get(data.id).name,data.lang)
         if(workspace)workspace.configure(live.get(data.id),{email:data.email,lang:data.lang})
         else live.get(data.id).tab.email=data.email
@@ -244,7 +244,7 @@ export async function handle(req,res) {
         const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
         return res.end(JSON.stringify(data.clock?{state,zone,now:Date.now()}:[state]))
       }
-      throw Error('未知桌面操作')
+      throw Error('Unknown desktop action.')
     }
 
     if(data.action==='close') {await close(data.id); return res.end('{}')}
@@ -257,7 +257,7 @@ export async function handle(req,res) {
       return res.end(JSON.stringify(states))
     }
     const session=sessions.get(data.id)
-    if(!session?.page) throw Error('会话已结束，请重新添加标签页')
+    if(!session?.page) throw Error('Session ended. Open a new tab.')
     session.time=Date.now()
     res.end(JSON.stringify(await windowAction(session,data)))
   } catch(e) {res.writeHead(400).end(JSON.stringify({error:e.message.slice(0,300)}))}

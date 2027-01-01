@@ -18,7 +18,7 @@ let stopping=false
 
 let bootFailure,ready=false
 function launch(command,args){
-  console.log('启动',command)
+  console.log('Starting',command)
   const child=spawn(command,args,{env,stdio:['ignore','inherit','pipe']})
   children.push(child)
   let last=''
@@ -32,7 +32,7 @@ function launch(command,args){
     bootFailure??=Error(command+' '+reason+' '+last.trim().slice(-180))
   }
   child.once('error',error=>failed(error.message))
-  child.once('exit',(code,signal)=>failed('已退出 '+(signal||code)))
+  child.once('exit',(code,signal)=>failed('exited ('+(signal||code)+')'))
   return child
 }
 
@@ -47,14 +47,14 @@ export async function waitFor(stage,probe,timeout){
     } catch(error){detail=error.message.trim().slice(0,120)}
     await delay(150)
   }
-  throw bootFailure||Error(stage+'未就绪 '+detail)
+  throw bootFailure||Error(stage+' is not ready'+(detail?' · '+detail:''))
 }
 
 export function vncReady(dial=connect){
   return new Promise((resolve,reject)=>{
     const socket=dial(5900,'127.0.0.1')
     let banner=''
-    socket.setTimeout(800,()=>socket.destroy(Error('握手超时')))
+    socket.setTimeout(800,()=>socket.destroy(Error('Handshake timed out.')))
     socket.once('error',reject)
     socket.once('close',()=>resolve(false))
     socket.on('data',bytes=>{
@@ -93,7 +93,7 @@ export async function firefoxRestore(dir){
 export async function startDesktop(browser,version,restore=false){
   const config=options(browser,version)
   const executable=config.executablePath??computeExecutablePath(config)
-  if(children.length)throw Error('桌面已启动')
+  if(children.length)throw Error('Desktop already started.')
   await mkdir(env.XDG_RUNTIME_DIR,{recursive:true,mode:0o700})
   launch('Xvfb',[':99','-screen','0','1440x900x24','-nolisten','tcp','-noreset'])
   await waitFor('Xvfb',()=>check('xdpyinfo'),3500)
@@ -108,13 +108,13 @@ export async function startDesktop(browser,version,restore=false){
     await run('pulseaudio',['--start','--exit-idle-time=-1','--load=module-null-sink sink_name=station'],{env,timeout:3000})
     await check('pactl','set-default-sink','station')
     audioReady=true
-  }catch(error){console.warn('音频服务未就绪',error.message)}
+  }catch(error){console.warn('Audio service is not ready',error.message)}
   currentBrowser={browser,executable}
   if(restore && !isChromium(browser))await firefoxRestore(profile)
   browserProcess=launch(executable,launchArgs(browser,restore))
   launch('x11vnc',['-display',':99','-localhost','-rfbport','5900','-forever','-shared','-nopw','-xkb','-nofb'])
-  await waitFor('VNC 握手',vncReady,5000)
-  const window=await waitFor(labels[browser]+' 窗口',async()=>{
+  await waitFor('VNC handshake',vncReady,5000)
+  const window=await waitFor(labels[browser]+' window',async()=>{
     const {stdout}=await check('wmctrl','-l')
     return findWindow(stdout)
   },15000)
@@ -125,7 +125,7 @@ export async function startDesktop(browser,version,restore=false){
 }
 
 export async function visit(value){
-  if(!ready || !currentBrowser)throw Error('桌面尚未就绪')
+  if(!ready || !currentBrowser)throw Error('Desktop is not ready yet.')
   const {browser,executable}=currentBrowser
   const url=address(value)
   const args=isChromium(browser)?['--user-data-dir='+profile,url]:['-profile',profile,'-new-tab',url]

@@ -59,9 +59,9 @@ export function streamFrom(target,quality,signal,format='h264'){
     const request=http.get({hostname:target.name,port:3210,path:'/capture/'+(format==='h264'?'':format+'/')+quality,
       headers:{Authorization:'Bearer '+target.token},signal},response=>{
       if(response.statusCode===200 && response.headers['content-type']===contentType(format))resolve(response)
-      else {response.destroy();reject(Error('视频流不可用'))}
+      else {response.destroy();reject(Error('Video stream unavailable.'))}
     })
-    request.setTimeout(15000,()=>request.destroy(Error('视频流超时')))
+    request.setTimeout(15000,()=>request.destroy(Error('Video stream timed out.')))
     request.on('error',reject)
   })
 }

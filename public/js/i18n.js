@@ -216,30 +216,31 @@ globalThis.StationLocale=(()=>{
   const key='station.language'
   try{const saved=localStorage.getItem(key);if(languages.includes(saved))lang=saved}catch{}
   // Older workers and saved browser labels may still send Chinese source strings.
-  const legacy=new Map(Object.entries(messages).map(([id,values])=>[values[2],id]))
+  const messageIds=new Map(Object.entries(messages).flatMap(([id,[en,,zh]])=>[[en,id],[zh,id]]))
   function t(source,...args){
-    source=legacy.get(source)??source
+    source=messageIds.get(source)??source
     const text=Object.hasOwn(messages,source)?messages[source][languages.indexOf(lang)]??source:source
     return text.replace(/\{(\d+)\}/g,(token,index)=>args[index]??token)
   }
   function browserName(name){
-    return name.replace(/^Firefox (正式版|固定版)/,label=>t(label))
+    return name.replace(/^Firefox (Stable|\(pinned\)|正式版|固定版)/,label=>t(label))
   }
   function errorText(message){
     if(!message)return ''
     if(message==='Invalid URL')return t('invalidValue')
-    if(Object.hasOwn(messages,message)||legacy.has(message))return t(message)
+    if(Object.hasOwn(messages,message)||messageIds.has(message))return t(message)
     if(/^(Failed to fetch|Load failed|NetworkError|Network request failed)/i.test(message))return t('networkError')
-    const stage=message.match(/^(.+?)失败：([\s\S]*)$/)
+    const stage=message.match(/^(.+?)(?: failed: |失败：)([\s\S]*)$/)
     if(stage)return t('stageFailed',t(stage[1]),errorText(stage[2]))
-    const install=message.match(/^请先运行 npm run browsers -- (\S+) 安装浏览器$/)
+    const install=message.match(/^(?:Run|请先运行) npm run browsers -- (\S+) (?:to install the browser\.|安装浏览器)$/)
     if(install)return t('installBrowser',install[1])
-    const waiting=message.match(/^(.+?)未就绪\s*([\s\S]*)$/)
+    const waiting=message.match(/^(.+?)(?: is not ready(?: · |$)|未就绪\s*)([\s\S]*)$/)
     if(waiting){
-      const name=waiting[1].endsWith(' 窗口')?t('windowLabel',browserName(waiting[1].slice(0,-3))):t(waiting[1])
+      const windowName=waiting[1].match(/^(.+) (?:window|窗口)$/)
+      const name=windowName?t('windowLabel',browserName(windowName[1])):t(waiting[1])
       return [t('notReady',name),errorText(waiting[2])].filter(Boolean).join(' · ')
     }
-    const exit=message.match(/^(\S+) 已退出 (\S+)([\s\S]*)$/)
+    const exit=message.match(/^(\S+) exited \((\S+?)\)([\s\S]*)$/)||message.match(/^(\S+) 已退出 (\S+)([\s\S]*)$/)
     if(exit)return t('exited',exit[1],exit[2])+exit[3]
     return message
   }

@@ -14,7 +14,7 @@ export function completeFragments(){
       pending=pending.length?Buffer.concat([pending,chunk]):chunk
       while(pending.length>=8){
         const size=pending.readUInt32BE(0)
-        if(size<8 || size>16*1024*1024)return done(Error('无效的 MP4 分片'))
+        if(size<8 || size>16*1024*1024)return done(Error('Invalid MP4 fragment.'))
         if(pending.length<size)break
         const type=pending.toString('ascii',4,8)
         const box=pending.subarray(0,size)
@@ -39,7 +39,7 @@ function ffmpeg(cwd,args){
   const done=new Promise((resolve,reject)=>{
     child.on('error',reject)
     child.stdin.on('error',()=>{})
-    child.on('close',code=>code===0?resolve():reject(Error('FFmpeg 处理失败，请检查磁盘空间和日志')))
+    child.on('close',code=>code===0?resolve():reject(Error('FFmpeg failed. Check free space and logs.')))
   })
   return {child,done}
 }
@@ -55,7 +55,7 @@ export function recordingStore(root,connect=streamFrom,segmentSeconds=120){
     return {...job.info}
   }
   function failed(job,error){
-    console.error('录制失败',job.info.id,error.message)
+    console.error('Recording failed',job.info.id,error.message)
     job.info.state='error'
     try{update(job,'error')}catch{}
   }
@@ -63,7 +63,7 @@ export function recordingStore(root,connect=streamFrom,segmentSeconds=120){
     const {dir}=job
     update(job,'merging')
     const parts=readdirSync(dir).filter(f=>/^part-\d+\.mkv$/.test(f)&&statSync(join(dir,f)).size).sort()
-    if(!parts.length)throw Error('没有可用的视频分段')
+    if(!parts.length)throw Error('No video segments available.')
     writeFileSync(join(dir,'parts.txt'),parts.map(f=>'file '+f+'\n').join(''))
     const task=ffmpeg(dir,['-f','concat','-safe','1','-i','parts.txt','-c','copy','-movflags','+faststart','building.mp4'])
     task.child.stdin.end()
@@ -85,11 +85,11 @@ export function recordingStore(root,connect=streamFrom,segmentSeconds=120){
         job.info.interrupted=true
         job.completion=merge(job).catch(error=>failed(job,error))
       }
-    }catch(error){console.error('无法读取录制信息',id,error.message)}
+    }catch(error){console.error('Could not read recording metadata',id,error.message)}
   }
   const active=tab=>[...jobs.values()].find(j=>j.info.tab===tab&&['starting','recording'].includes(j.info.state))
   async function start(tab,target,label){
-    if(!target || active(tab))throw Error('标签已关闭或正在录制')
+    if(!target || active(tab))throw Error('Tab closed or already recording.')
     const id=randomUUID(),dir=join(root,id)
     mkdirSync(dir,{mode:0o700})
     const job={dir,info:{id,tab,label,started:Date.now()},abort:new AbortController()}
@@ -99,7 +99,7 @@ export function recordingStore(root,connect=streamFrom,segmentSeconds=120){
       const source=await connect(target,'high',job.abort.signal)
       job.source=source
       source.on('error',()=>{})
-      if(job.abort.signal.aborted){source.destroy();throw Error('录制已取消')}
+      if(job.abort.signal.aborted){source.destroy();throw Error('Recording canceled.')}
       job.info.started=Date.now()
       const info=update(job,'recording')
       const {child,done}=ffmpeg(dir,['-analyzeduration','300000','-probesize','512k','-f','mp4','-i','pipe:0',
@@ -139,7 +139,7 @@ export function recordingStore(root,connect=streamFrom,segmentSeconds=120){
   }
   function remove(id){
     const job=jobs.get(id)
-    if(!job || !['ready','error'].includes(job.info.state))throw Error('无法删除正在处理的录制')
+    if(!job || !['ready','error'].includes(job.info.state))throw Error('Wait for processing to finish before deleting.')
     rmSync(job.dir,{recursive:true,force:true})
     jobs.delete(id)
   }

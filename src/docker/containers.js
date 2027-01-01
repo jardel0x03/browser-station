@@ -22,7 +22,7 @@ function socketRequest(method,path,body){
         }catch(error){reject(error)}
       })
     })
-    const deadline=setTimeout(()=>req.destroy(Error('Docker Engine 请求超时')),10000)
+    const deadline=setTimeout(()=>req.destroy(Error('Docker Engine request timed out.')),10000)
     req.once('close',()=>clearTimeout(deadline))
     req.on('error',reject)
     req.end(body?JSON.stringify(body):undefined)
@@ -35,12 +35,12 @@ async function contact(worker,data){
     body:JSON.stringify(data),signal:AbortSignal.timeout(data.action==='ready'?1200:data.action==='status'?4500:35000)
   })
   const result=await response.json()
-  if(!response.ok)throw Error(result.error||'浏览器服务不可用')
+  if(!response.ok)throw Error(result.error||'Browser service unavailable.')
   return result
 }
 
 export function createPool({image,network,limits=resourceLimits(),engine=socketRequest,call=contact,timeZone=process.env.TZ||'Asia/Shanghai'}){
-  if(!image || !network)throw Error('缺少浏览器镜像或网络配置')
+  if(!image || !network)throw Error('Browser image or network configuration is missing.')
   const zone=new Intl.DateTimeFormat('en',{timeZone}).resolvedOptions().timeZone
   const workers=new Map()
   const label='station.browser.network'
@@ -48,7 +48,7 @@ export function createPool({image,network,limits=resourceLimits(),engine=socketR
   const remove=id=>engine('DELETE',prefix+'/containers/'+id+'?force=true&v=true')
   async function init(){
     const {ApiVersion}=await engine('GET','/version')
-    if(!/^\d+\.\d+$/.test(ApiVersion))throw Error('Docker Engine 版本无效')
+    if(!/^\d+\.\d+$/.test(ApiVersion))throw Error('Invalid Docker Engine version.')
     prefix='/v'+ApiVersion
     const filters=encodeURIComponent(JSON.stringify({label:[label+'='+network]}))
     const old=await engine('GET',prefix+'/containers/json?all=1&filters='+filters)
@@ -73,23 +73,23 @@ export function createPool({image,network,limits=resourceLimits(),engine=socketR
   }
   function volumeName({browser,version,profile=""}){
     const config=options(browser,version)
-    if(typeof profile!=='string'|| !/^[a-zA-Z0-9_-]{0,32}$/.test(profile))throw Error('配置名仅允许英文、数字、下划线和短横线，最多 32 位')
+    if(typeof profile!=='string'|| !/^[a-zA-Z0-9_-]{0,32}$/.test(profile))throw Error('Use up to 32 letters (A–Z), digits, underscores or hyphens.')
     const channel=['release','google','chromium','esr'].includes(browser)?'stable':config.executablePath?'arm64-system':version
     return profile && network+'-'+browser+'-'+channel+'-'+profile
   }
   async function removeProfile(config){
     const volume=volumeName(config)
-    if(!volume || [...workers.values()].some(w=>w.volume===volume))throw Error('此配置正在使用')
+    if(!volume || [...workers.values()].some(w=>w.volume===volume))throw Error('This profile is in use.')
     await engine('DELETE',prefix+'/volumes/'+encodeURIComponent(volume))
   }
   async function open({browser,version,profile=""},id=randomUUID()){
-    if(stopping || !prefix)throw Error('管理服务未就绪')
-    if(workers.size>=limits.maxTabs)throw Error('已达到浏览器数量上限')
+    if(stopping || !prefix)throw Error('Manager is not ready.')
+    if(workers.size>=limits.maxTabs)throw Error('Browser tab limit reached')
     const volume=volumeName({browser,version,profile})
-    if(workers.has(id) || (volume && [...workers.values()].some(w=>w.volume===volume)))throw Error('此配置正在使用')
+    if(workers.has(id) || (volume && [...workers.values()].some(w=>w.volume===volume)))throw Error('This profile is in use.')
     const worker={volume,name:'station-tab-'+id,token:randomUUID(),time:Date.now()}
     workers.set(id,worker)
-    let stage="创建容器"
+    let stage="Create container"
     try {
       const spec={
         Image:image,User:'node',Labels:{[label]:network},
@@ -101,24 +101,24 @@ export function createPool({image,network,limits=resourceLimits(),engine=socketR
       worker.created=engine('POST',prefix+'/containers/create?platform='+encodeURIComponent(platformFor(process.arch))+'&name='+worker.name,spec)
         .then(result=>{worker.container=result.Id})
       await worker.created
-      if(worker.closing)throw Error('启动已取消')
-      stage='启动容器'
+      if(worker.closing)throw Error('Startup canceled.')
+      stage='Start container'
       await engine('POST',prefix+'/containers/'+worker.container+'/start')
-      stage='获取容器地址'
+      stage='Get container address'
       const info=await engine('GET',prefix+'/containers/'+worker.container+'/json')
       const ip=info?.NetworkSettings?.Networks?.[network]?.IPAddress
       if(isIPv4(ip))worker.address=ip
-      stage='连接浏览器容器'
+      stage='Connect to browser'
       const deadline=Date.now()+10000
       while(true){
-        if(worker.closing)throw Error('启动已取消')
+        if(worker.closing)throw Error('Startup canceled.')
         try {await call(worker,{action:'ready'});break}
         catch(error){
           if(Date.now()>=deadline || error.name==='AbortError')throw error
           await delay(250)
         }
       }
-      stage="启动桌面"
+      stage="Start desktop"
       const opened=await call(worker,{action:'open',browser,version,restore:!!volume})
       worker.inner=opened.id
       return {id,version:opened.version,revision:opened.revision}
@@ -126,7 +126,7 @@ export function createPool({image,network,limits=resourceLimits(),engine=socketR
       const detail=error.cause?.code||error.message
       console.error(worker.name,stage,detail)
       await close(id).catch(console.error)
-      throw Error(stage+'失败：'+detail)
+      throw Error(stage+' failed: '+detail)
     }
   }
   async function dispatch(data){
@@ -146,10 +146,10 @@ export function createPool({image,network,limits=resourceLimits(),engine=socketR
     }
     if(data.action==='go'){
       const worker=workers.get(data.id)
-      if(!worker?.inner || worker.closing)throw Error('会话已结束')
+      if(!worker?.inner || worker.closing)throw Error('Session ended.')
       return call(worker,{action:'go',value:data.value})
     }
-    throw Error('未知管理操作')
+    throw Error('Unknown management action.')
   }
   function endpoint(id){
     const worker=workers.get(id)

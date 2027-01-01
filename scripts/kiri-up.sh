@@ -4,12 +4,12 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.kiri/bin:$PATH"
 for tool in docker docker-credential-osxkeychain; do
   if [ ! -x "$HOME/.kiri/bin/$tool" ]; then
-    echo "未找到 Kiri 工具 $tool，请检查 Kiri 安装。" >&2
+    echo "Kiri tool not found: $tool. Check your Kiri installation." >&2
     exit 1
   fi
 done
 if [ ! -S "$HOME/.kiri/run/docker.sock" ]; then
-  echo "请先启动 Kiri。" >&2
+  echo "Start Kiri first." >&2
   exit 1
 fi
 # Scope the Kiri helper and endpoint to this invocation only.

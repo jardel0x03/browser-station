@@ -20,21 +20,21 @@ for(const [browser,list] of Object.entries(versions)){
       id=session.id
       await new Promise((resolve,reject)=>{
         const ws=new WebSocket('ws://127.0.0.1:3210/desktop/'+id,{origin,headers:{cookie}})
-        const timer=setTimeout(()=>{ws.terminate();reject(Error('未收到 VNC 握手'))},10000)
+        const timer=setTimeout(()=>{ws.terminate();reject(Error('Timed out waiting for the VNC handshake.'))},10000)
         let banner=''
         ws.on('error',reject)
-        ws.on('close',()=>{clearTimeout(timer);reject(Error('桌面连接关闭'))})
+        ws.on('close',()=>{clearTimeout(timer);reject(Error('Desktop connection closed.'))})
         ws.on('message',bytes=>{
           banner+=bytes.toString('ascii')
           if(banner.length<12)return
           clearTimeout(timer)
           if(/^RFB 003\.\d{3}\n/.test(banner))resolve()
-          else reject(Error('VNC 响应异常'))
+          else reject(Error('Unexpected VNC response.'))
           ws.close()
         })
       })
       const stream=await fetch(origin+'/stream/'+id+'/low',{headers:{cookie},signal:AbortSignal.timeout(20000)})
-      if(!stream.ok)throw Error('视频流不可用')
+      if(!stream.ok)throw Error('Video stream unavailable.')
       const reader=stream.body.getReader()
       let header=Buffer.alloc(0)
       try{
@@ -44,10 +44,10 @@ for(const [browser,list] of Object.entries(versions)){
           header=Buffer.concat([header,value])
         }
         for(const marker of ['ftyp','avcC','mp4a','moof','mdat']){
-          if(!header.includes(marker))throw Error('视频流缺少 '+marker)
+          if(!header.includes(marker))throw Error('Video stream is missing '+marker)
         }
       }finally{await reader.cancel()}
-      console.log('通过',session.version,'H.264 + AAC')
+      console.log('Passed',session.version,'H.264 + AAC')
     } catch(error) {
       console.error(browser,version,error.message)
       process.exitCode=1

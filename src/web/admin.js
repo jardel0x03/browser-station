@@ -25,10 +25,10 @@ export function createAuth(env=process.env){
     const ip=req.socket?.remoteAddress||'local'
     const now=Date.now()
     const failures=(attempts.get(ip)||[]).filter(t=>now-t<60000)
-    if(failures.length>=8)throw Error('登录尝试过多，请稍后再试')
+    if(failures.length>=8)throw Error('Too many attempts. Try again in a minute.')
     if(!timingSafeEqual(expected,digest(JSON.stringify([data.user,data.password])))){
       attempts.set(ip,[...failures,now])
-      throw Error('账号或密码错误')
+      throw Error('Incorrect username or password.')
     }
     attempts.delete(ip)
     const token=randomBytes(32).toString('hex')
@@ -55,12 +55,12 @@ export function bookmarkStore(dir){
   function save({id,name,url,remove}){
     const items=list()
     const index=items.findIndex(item=>item.id===id)
-    if((id||remove) && index<0)throw Error('书签已删除，请刷新')
+    if((id||remove) && index<0)throw Error('Bookmark removed. Reload the page.')
     if(remove)items.splice(index,1)
     else{
-      if(typeof url!=='string'||url.length>4096||typeof name!=='string'||name.length>60)throw Error('请检查名称和地址')
+      if(typeof url!=='string'||url.length>4096||typeof name!=='string'||name.length>60)throw Error('Check the name and URL.')
       const parsed=new URL(address(url))
-      if(parsed.username||parsed.password)throw Error('网址不能包含账号密码')
+      if(parsed.username||parsed.password)throw Error('URLs must not contain credentials.')
       const entry={id:id||randomUUID(),name:name.trim()||parsed.hostname,url:parsed.href}
       if(index<0)items.push(entry)
       else items[index]=entry

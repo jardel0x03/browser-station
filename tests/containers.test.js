@@ -103,7 +103,7 @@ test('VNC startup checks fragmented RFB handshake without starting another proce
     return socket
   }
   assert.equal(await vncReady(dial),true)
-  await assert.rejects(waitFor('VNC 握手',async()=>false,1),/VNC 握手未就绪/)
+  await assert.rejects(waitFor('VNC handshake',async()=>false,1),/VNC handshake is not ready/)
 })
 
 import {releaseBrowser} from '../src/browser/versions.js'

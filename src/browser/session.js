@@ -1,8 +1,8 @@
 export function address(input) {
   const value = input.trim()
-  if (!value) throw Error('请输入网址')
+  if (!value) throw Error('Enter a URL.')
   const url = new URL(/^[a-z]+:\/\//i.test(value) ? value : 'https://'+value)
-  if (!['https:', 'http:'].includes(url.protocol)) throw Error('仅支持 HTTP 和 HTTPS')
+  if (!['https:', 'http:'].includes(url.protocol)) throw Error('Only HTTP and HTTPS are supported.')
   return url.href
 }
 
@@ -31,7 +31,7 @@ export async function operate(page, data) {
       const image = await page.screenshot({type:'jpeg', quality:({low:32,high:90})[data.quality]||68,encoding:'base64'})
       return {image,url:page.url(),title:await page.title()}
     }
-    default: throw Error('未知操作')
+    default: throw Error('Unknown action.')
   }
   return {}
 }
@@ -111,7 +111,7 @@ export function trackWindows(session) {
       watch(page)
       activate()
     } catch(error) {
-      if(instance.connected) console.warn('无法打开新窗口',error.message)
+      if(instance.connected) console.warn('Could not open a new window',error.message)
     }
   })
 }
@@ -122,7 +122,7 @@ export async function windowAction(session,data) {
   const pending=dialogs.get(page)
   if(data.action==='answer'){
     if(!pending || pending.info.token!==data.token || data.revision!==revision)
-      throw Error('对话框已关闭')
+      throw Error('The dialog has closed.')
     if(data.accept===true) await pending.dialog.accept(data.value)
     else await pending.dialog.dismiss()
     if(dialogs.get(page)===pending)dialogs.delete(page)
@@ -242,15 +242,15 @@ export function applyInput(node,kind,value){
 async function choose(page,{token,index,value}){
   const picker=pickers.get(page)
   if(!picker || picker.token!==token || (!picker.kind && (!Number.isInteger(index) || !picker.options[index])))
-    throw Error('请重新打开下拉框')
+    throw Error('Open the dropdown again.')
   pickers.delete(page)
   try {
     if(picker.kind){
       if(typeof value!=='string' || !await picker.handle.evaluate(applyInput,picker.kind,value))
-        throw Error('输入无效或控件已变化，请重新选择')
+        throw Error('Invalid input or changed control. Please try again.')
       return
     }
     if(!await picker.handle.evaluate(applyChoice,index,picker.options[index]))
-      throw Error('选项已变化，请重新选择')
+      throw Error('The options changed. Please select again.')
   } finally {await picker.handle.dispose().catch(()=>{})}
 }

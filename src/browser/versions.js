@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process'
 export function platformFor(arch){
   if(arch==='arm64')return 'linux/arm64'
   if(arch==='x64')return 'linux/amd64'
-  throw Error('不支持的 Docker 架构 '+arch)
+  throw Error('Unsupported Docker architecture: '+arch)
 }
 
 function packageVersion(name){
@@ -27,8 +27,8 @@ const systemArm=process.env.STATION_CONTAINER==='1' && process.platform==='linux
 export const browsers=catalog(systemArm)
 export function releaseBrowser(ini){
   const version=ini.match(/^Version=(\d+(?:\.\d+)+)\s*$/m)?.[1]
-  if(!version)throw Error('无法识别 Firefox 正式版')
-  return {label:'Firefox 正式版',path:'/opt/firefox/firefox',versions:[version]}
+  if(!version)throw Error('Could not detect the Firefox Stable version.')
+  return {label:'Firefox Stable',path:'/opt/firefox/firefox',versions:[version]}
 }
 if(process.env.STATION_FIREFOX_RELEASE==='1'){
   browsers.release=releaseBrowser(readFileSync('/opt/firefox/application.ini','utf8'))
@@ -39,7 +39,7 @@ export function systemCatalog(arm,read=packageVersion){
   return {
     google:{label:'Google Chrome',path:'/usr/bin/google-chrome-stable',versions:[read('google-chrome-stable')]},
     ...(arm?base:{chromium:debian.chrome,esr:debian.firefox,
-      chrome:{...base.chrome,label:'Chrome for Testing'},firefox:{...base.firefox,label:'Firefox 固定版'}})
+      chrome:{...base.chrome,label:'Chrome for Testing'},firefox:{...base.firefox,label:'Firefox (pinned)'}})
   }
 }
 export const isChromium=browser=>['chrome','google','chromium'].includes(browser)
@@ -48,7 +48,7 @@ export const versions=Object.fromEntries(Object.entries(browsers).map(([k,v])=>[
 export const labels=Object.fromEntries(Object.entries(browsers).map(([k,v])=>[k,v.label]))
 export function options(browser,version,available=browsers){
   if(typeof browser!=='string'|| !Object.hasOwn(available,browser) || !available[browser].versions.includes(version))
-    throw Error('不支持的浏览器版本')
+    throw Error('Unsupported browser version.')
   if(available[browser].path)return {executablePath:available[browser].path}
   return {browser,buildId:browser==='firefox'?'stable_'+version:version,cacheDir:resolve('.browsers')}
 }
