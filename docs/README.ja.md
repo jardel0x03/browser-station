@@ -10,6 +10,12 @@
 - あるタブのデスクトップを録画しながら、別のタブで作業できます。録画後は MP4 でダウンロードできます。
 - 期限付きリンクで特定のタブの画面をリアルタイムに共有できます。閲覧者はブラウザーを操作できません。
 
+## デモ動画
+
+[![browser-station のワークスペースで動作する Chrome](example-preview.jpg)](example.mp4?raw=true)
+
+[▶ デモ動画を開く](example.mp4?raw=true) · 2:08 · MP4 · 17.4 MiB
+
 ## セットアップ
 
 Docker Engine と Docker Compose v2 を用意してください。管理サービスは `/var/run/docker.sock` を使用します。ホストに Node.js をインストールする必要はありません。初回ビルドにはインターネット接続が必要です。

@@ -10,6 +10,12 @@
 - 单独录制一个标签的桌面，切换到其他标签时录制仍会继续，结束后可下载 MP4。
 - 通过限时链接分享单个标签的实时画面，观看者只能查看，无法操作浏览器。
 
+## 演示视频
+
+[![在 browser-station 工作台中运行 Chrome](example-preview.jpg)](example.mp4?raw=true)
+
+[▶ 打开演示视频](example.mp4?raw=true) · 2:08 · MP4 · 17.4 MiB
+
 首次使用请从 [Docker Compose 部署](#docker-compose-部署) 开始。
 
 ## 主题、语言与快捷按钮

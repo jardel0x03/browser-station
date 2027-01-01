@@ -10,6 +10,12 @@ Each workspace tab runs a separate browser in its own Docker container. You can 
 - Record one desktop while you work in another, then download the recording as an MP4.
 - Share a live view of one tab with a time-limited link. Viewers can see the screen without controlling the browser.
 
+## Video demo
+
+[![Chrome running in the browser-station workspace](docs/example-preview.jpg)](docs/example.mp4?raw=true)
+
+[▶ Open the demo video](docs/example.mp4?raw=true) · 2:08 · MP4 · 17.4 MiB
+
 ## Quick start
 
 Install Docker Engine and Docker Compose v2. The manager needs the Docker socket at `/var/run/docker.sock`. No host installation of Node.js is required. The first build downloads dependencies and browsers.
