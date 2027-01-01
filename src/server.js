@@ -116,8 +116,8 @@ export async function handle(req,res) {
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Frame-Options','DENY')
   if(req.url==='/health' && req.method==='GET')return res.end('ok')
-  const extraCapture=internal && req.method==='GET' && /^\/capture\/(mjpeg|audio)\/(low|normal|high)$/.exec(req.url)
-  if(extraCapture)return capture(res,extraCapture[2],audioReady,extraCapture[1])
+  const imageCapture=internal && req.method==='GET' && /^\/capture\/mjpeg\/(low|normal|high)$/.exec(req.url)
+  if(imageCapture)return capture(res,imageCapture[1],false,'mjpeg')
   if(internal && req.method==='GET' && /^\/capture\/(low|normal|high|view)$/.test(req.url))
     return capture(res,req.url==='/capture/view'?'normal':req.url.split('/')[2],audioReady && req.url!=='/capture/view')
   if(req.method==='GET' && !['/style.css','/i18n.js','/theme.js'].includes(req.url) && (worker || !auth.get(req))){
@@ -125,7 +125,7 @@ export async function handle(req,res) {
     return res.writeHead(401,{'Content-Type':'application/json'}).end('{"error":"请先登录"}')
   }
   if(pool && req.method==='GET'){
-    const stream=/^\/stream\/([a-f0-9-]{36})\/(?:(mjpeg|audio)\/)?(low|normal|high)$/.exec(req.url)
+    const stream=/^\/stream\/([a-f0-9-]{36})\/(?:(mjpeg)\/)?(low|normal|high)$/.exec(req.url)
     if(stream){
       const entry=live.get(stream[1])
       if(entry){

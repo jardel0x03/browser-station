@@ -236,10 +236,14 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   const mode=$('#streamMode')
   mode.value='mjpeg'
   mode.onchange()
+  // Changing the muted preference cannot split an active A/V session.
+  assert.ok(!streams[1].closed)
+  assert.match($('footer').textContent,/H.264/)
+  await $('#sound').onclick()
   assert.ok(streams[1].closed)
   const frame=$('#desktop').children.at(-1)
   assert.equal(frame.src,'/stream/1/mjpeg/low')
-  assert.equal(streams[1].video.src,'/stream/1/audio/normal')
+  assert.equal(streams[1].video.muted,true)
   assert.equal($('#tabLoading').hidden,false)
   frame.onload()
   assert.equal($('#tabLoading').hidden,true)
@@ -248,6 +252,12 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   $('#quality').onchange()
   assert.ok(frame.removed)
   assert.equal($('#desktop').children.at(-1).src,'/stream/1/mjpeg/high')
+  const mutedPreview=$('#desktop').children.at(-1)
+  await $('#sound').onclick()
+  assert.ok(mutedPreview.removed)
+  assert.equal(mode.value,'mjpeg')
+  streams[2].video.onplaying()
+  assert.match($('footer').textContent,/H.264/)
   mode.value='h264'
   mode.onchange()
   assert.equal(streams[2].url,'/stream/1/high')

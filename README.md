@@ -94,7 +94,7 @@ Use **Bookmarks +** to create, edit or delete shared bookmarks saved in `station
 
 ### Video and recording
 
-H.264 uses fragmented MP4 and 64 kbps AAC for lower bandwidth. MJPEG sends individual images for responsive interaction on fast networks. Optional MP3 audio is separate and can drift. Use the speaker after switching tabs. Switching preview modes or quality keeps the browser, recording and sharing sessions running.
+H.264 uses fragmented MP4 and 64 kbps AAC for lower bandwidth. MJPEG sends individual images for responsive interaction on fast networks. MJPEG is available while muted. Turning on sound temporarily switches the preview to a single H.264/AAC stream so video and audio share one playback clock. Muting restores your selected mode. Use the speaker after switching tabs. Switching preview modes or quality keeps the browser, recording and sharing sessions running.
 
 | Quality | Resolution | H.264 fps / video ceiling | MJPEG fps |
 |---|---|---|---|
@@ -102,7 +102,7 @@ H.264 uses fragmented MP4 and 64 kbps AAC for lower bandwidth. MJPEG sends indiv
 | Balanced | 1152 × 720 | 16 / 1100 kbps | 20 |
 | High | 1440 × 900 | 24 / 2600 kbps | 30 |
 
-Click the recording dot or use the tab menu. The timer and red indicator show active recording. The whole desktop, including pop-ups, typed text and available desktop audio, is captured even when the preview is muted. Hiding, switching, refreshing or signing out does not stop a Docker recording. Each recording uses a dedicated high-quality encoder.
+Click the recording dot or use the tab menu. The timer and red indicator show active recording. The whole desktop, including pop-ups, typed text and available desktop audio, is captured even when the preview is muted. Hiding, switching, refreshing or signing out does not stop a Docker recording. The browser container captures the desktop using a dedicated high-quality encoder. The manager saves and merges the recording on the server, independently of the viewing device.
 
 Click the square to stop. Open **Recordings** and download the MP4 after merging. Sleep, deletion and restart stop recording and attempt finalization. The server remuxes 120-second MKV segments without re-encoding under `/data/recordings`. Leave extra space for the final file. Completed segments are removed after merging. Finished videos remain until deleted. After a crash, complete segments may survive.
 

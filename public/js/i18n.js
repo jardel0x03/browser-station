@@ -71,7 +71,7 @@ globalThis.StationLocale=(()=>{
     'starting':['Starting…','起動中…','启动中'],
     'stream':['Stream','映像方式','视频流'],
     'h264Mode':['H.264 · Less data','H.264 · 省帯域','H.264 · 省带宽'],
-    'imageMode':['MJPEG · Low latency','MJPEG · 低遅延','图片流 · 低延迟'],
+    'imageMode':['MJPEG · Muted only','MJPEG · ミュート時のみ','图片流 · 仅静音时'],
     'imageReconnect':['Image stream interrupted. Reconnecting…','画像ストリームが途切れました。再接続中…','图片流中断，正在重新连接…'],
     'quality':['Quality','画質','画质'],
     'dataSaver':['Data saver','データ節約','省流'],

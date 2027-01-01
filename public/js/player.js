@@ -35,7 +35,10 @@ export function playDesktop(video,url,onError,token){
           const ranges=buffer.buffered
           if(!ranges.length)continue
           const end=ranges.end(ranges.length-1)
-          if(end-video.currentTime>1.6)video.currentTime=end-0.35
+          // Allow jitter in the muxed stream. Only seek after a long stall,
+          // keeping both tracks on the same playhead with room to rebuffer.
+          if(!video.seeking && end-video.currentTime>6)
+            video.currentTime=Math.max(ranges.start(ranges.length-1),end-1.5)
           if(video.currentTime-ranges.start(0)>15)
             await update(()=>buffer.remove(0,video.currentTime-6))
         }

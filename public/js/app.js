@@ -39,32 +39,28 @@ function pendingRestore(){
 const sound=$('#sound')
 let playDesktop,video,stopVideo,videoRetry
 const quality=$('#quality'),streamMode=$('#streamMode')
-const useImages=()=>streamMode.value==='mjpeg'
+const useImages=()=>streamMode.value==='mjpeg' && video?.muted
 let imageStream,soundRequest=0
 try{if(localStorage.getItem('station.stream')==='mjpeg')streamMode.value='mjpeg'}catch{}
 const sizes={low:'768 × 480',normal:'1152 × 720',high:'1440 × 900'}
 function mute(){
   soundRequest++
   if(video)video.muted=true
-  if(imageStream)stopSound()
   iconLabel(sound,'unmute')
   sound.classList.remove('enabled')
 }
-function stopSound(){
-  video.onerror=null
-  video.pause()
-  video.removeAttribute('src')
-  video.load()
-}
+// MJPEG carries no audio timestamps. Use one muxed stream whenever sound
+// is enabled and retain the selected preview mode as the muted preference.
 sound.onclick=async()=>{
   if(!video)return
-  if(!video.muted)return mute()
-  const request=++soundRequest
-  if(imageStream){
-    video.onerror=()=>{mute();warn(Error('audioFailed'))}
-    video.src='/stream/'+active.id+'/audio/normal'
+  if(!video.muted){
+    mute()
+    if(useImages())stream(active)
+    return
   }
   video.muted=false
+  if(imageStream)stream(active)
+  const request=++soundRequest
   try{
     await video.play()
     if(request!==soundRequest)return
@@ -73,6 +69,7 @@ sound.onclick=async()=>{
   }catch{
     if(request!==soundRequest)return
     mute()
+    if(useImages())stream(active)
     warn(Error('audioFailed'))
   }
 }
@@ -143,13 +140,11 @@ function stream(tab){
       frame.onload=frame.onerror=null
       frame.removeAttribute('src')
       frame.remove()
-      if(!current.muted)mute()
       imageStream=null
     }
     frame.src='/stream/'+tab.id+'/mjpeg/'+level
     current.onplaying=null
     current.muted=true
-    if(audible)sound.onclick()
     return
   }
   current.muted=!audible
@@ -164,7 +159,7 @@ quality.onchange=()=>{
 streamMode.onchange=()=>{
   preferences(active,{streamMode:streamMode.value})
   try{localStorage.setItem('station.stream',streamMode.value)}catch{}
-  stream(active)
+  if(video?.muted)stream(active)
   connection?.focus()
 }
 function display(tab,step='connecting'){

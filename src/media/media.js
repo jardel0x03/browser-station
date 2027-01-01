@@ -8,25 +8,27 @@ export const presets={
   high:[1440,900,24,2600,21]
 }
 
-export function encodeArgs(quality,audio,source){
+export function encodeArgs(quality,audio,{videoInput,audioInput}={}){
   const [width,height,fps,rate,crf]=presets[quality]
-  return ['-nostdin','-loglevel','error',
-    ...(source||['-thread_queue_size','64','-f','x11grab','-draw_mouse','1',
-      '-video_size','1440x900','-framerate',String(fps),'-i',':99',
-      ...(audio?['-thread_queue_size','256','-f','pulse','-i','station.monitor']:
-        ['-re','-f','lavfi','-i','anullsrc=r=48000:cl=stereo'])]),
+  // X11 and Pulse report wall-clock timestamps. Preserve the delay between
+  // opening the two inputs. Synthetic silence has its own zero-based clock.
+  const screen=videoInput??['-thread_queue_size','64','-f','x11grab','-draw_mouse','1',
+    '-video_size','1440x900','-framerate',String(fps),'-i',':99']
+  const monitor=audioInput??['-thread_queue_size','256','-f','pulse','-wallclock','1',
+    '-fragment_size','3840','-i','station.monitor']
+  return ['-nostdin','-loglevel','error',...screen,
+    ...(audio?['-isync','0',...monitor]:['-re','-f','lavfi','-i','anullsrc=r=48000:cl=stereo']),
     '-map','0:v:0','-map','1:a:0','-vf','scale='+width+':'+height+':flags=fast_bilinear,format=yuv420p',
     '-c:v','libx264','-threads','2','-preset','veryfast','-tune','zerolatency',
     '-profile:v','main','-level:v','4.0','-g',String(fps*2),'-sc_threshold','0',
     '-crf',String(crf),'-maxrate',rate+'k','-bufsize',rate+'k',
-    '-c:a','aac','-b:a','64k','-ac','2','-ar','48000','-af','aresample=async=1:first_pts=0',
+    '-c:a','aac','-b:a','64k','-ac','2','-ar','48000','-af','aresample=48000:async=480:min_hard_comp=0.1:first_pts=0',
     '-f','mp4','-movflags','empty_moov+default_base_moof+frag_keyframe',
     '-frag_duration','250000','-flush_packets','1','pipe:1']
 }
 
 function contentType(format){
   if(format==='mjpeg')return 'multipart/x-mixed-replace; boundary=stationframe'
-  if(format==='audio')return 'audio/mpeg'
   return 'video/mp4'
 }
 
@@ -40,14 +42,8 @@ export function imageArgs(quality,source){
     '-f','mpjpeg','-boundary_tag','stationframe','-flush_packets','1','pipe:1']
 }
 
-export function soundArgs(source){
-  return ['-nostdin','-loglevel','error',...(source||['-f','pulse','-i','station.monitor']),
-    '-vn','-c:a','libmp3lame','-b:a','96k','-ar','48000','-ac','2','-f','mp3','-flush_packets','1','pipe:1']
-}
-
 export function capture(res,quality,audio,format='h264'){
-  if(format==='audio'&&!audio)return res.writeHead(503).end()
-  const args=format==='mjpeg'?imageArgs(quality):format==='audio'?soundArgs():encodeArgs(quality,audio)
+  const args=format==='mjpeg'?imageArgs(quality):encodeArgs(quality,audio)
   const encoder=spawn('ffmpeg',args,{
     env:{PATH:process.env.PATH,HOME:'/home/node',XDG_RUNTIME_DIR:'/home/node/runtime',DISPLAY:':99'},
     stdio:['ignore','pipe','inherit']
