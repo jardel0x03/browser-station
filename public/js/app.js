@@ -1,16 +1,17 @@
-const {t}=StationLocale
+const {t,errorText,browserName}=StationLocale
 function iconLabel(button,key){
   button.title=t(key)
   button.setAttribute('aria-label',button.title)
   button.setAttribute('data-i18n-title',key)
   button.setAttribute('data-i18n-aria-label',key)
 }
-function browserName(name){
-  return name.replace(/^Firefox (正式版|固定版)/,label=>t(label))
+function localized(el,key){
+  el.dataset.i18n=key
+  el.textContent=t(key)
 }
-function errorText(message){
-  const split=message.indexOf('失败：')
-  return split<0?t(message):t('{0}失败：{1}',t(message.slice(0,split)),t(message.slice(split+3)))
+function showError(el,message){
+  el.dataset.error=message
+  el.textContent=errorText(message)
 }
 const $=s=>document.querySelector(s)
 const engine=$('#engine'), version=$('#version'), add=$('#add'), nav=$('nav')
@@ -30,7 +31,7 @@ function mute(){
   soundRequest++
   if(video)video.muted=true
   if(imageStream)stopSound()
-  iconLabel(sound,'开启声音')
+  iconLabel(sound,'unmute')
   sound.classList.remove('enabled')
 }
 function stopSound(){
@@ -44,19 +45,19 @@ sound.onclick=async()=>{
   if(!video.muted)return mute()
   const request=++soundRequest
   if(imageStream){
-    video.onerror=()=>{mute();warn(Error('无法开启声音，请再试一次'))}
+    video.onerror=()=>{mute();warn(Error('audioFailed'))}
     video.src='/stream/'+active.id+'/audio/normal'
   }
   video.muted=false
   try{
     await video.play()
     if(request!==soundRequest)return
-    iconLabel(sound,'静音')
+    iconLabel(sound,'mute')
     sound.classList.add('enabled')
   }catch{
     if(request!==soundRequest)return
     mute()
-    warn(Error('无法开启声音，请再试一次'))
+    warn(Error('audioFailed'))
   }
 }
 function resetStream(){
@@ -71,20 +72,20 @@ function setFooter(mode){
   footerMode=mode
   if(!active){
     if(tabs.length && tabs.every(t=>t.lifecycle==='sleeping')){
-      footer.textContent=t('所有标签已睡眠，点击标签唤醒')
+      footer.textContent=t('allAsleep')
       return
     }
     const failed=tabs.find(t=>t.lifecycle==='failed')
     if(failed){
-      footer.textContent=failed.label.textContent+' · '+errorText(failed.problem||'无响应或已断开')
+      footer.textContent=failed.label.textContent+' · '+errorText(failed.problem||'stalled')
       return
     }
-    footer.textContent=t(tabs.some(t=>t.lifecycle==='starting')?'启动中':tabs.length?'画面已隐藏，点击标签恢复显示':'暂无运行中的浏览器')
+    footer.textContent=t(tabs.some(t=>t.lifecycle==='starting')?'starting':tabs.length?'hiddenDesktop':'noBrowsers')
     return
   }
   const name=browserName(active.version)
   if(mode==='stream'){
-    const profile=active.profile?t('分组配置')+' '+active.profile:t('临时会话')
+    const profile=active.profile?t('groupProfile')+' '+active.profile:t('temporary')
     footer.textContent=[name,useImages()?'MJPEG':'H.264',sizes[quality.value||'normal'],profile].join(' · ')
   }else footer.textContent=name+' · '+(mode==='default'?'1280 × 800':t(mode))
 }
@@ -107,7 +108,7 @@ function stream(tab){
     if(current!==video)return
     tab.broken=true
     state(tab,'stalled')
-    setFooter(images?'图片流中断，正在重新连接…':'H.264 视频中断，正在重新连接…')
+    setFooter(images?'imageReconnect':'videoReconnect')
     clearTimeout(videoRetry)
     videoRetry=setTimeout(()=>{if(tab===active && current===video)stream(tab)},3000)
   }
@@ -132,7 +133,7 @@ function stream(tab){
     return
   }
   current.muted=!audible
-  if(audible){iconLabel(sound,'静音');sound.classList.add('enabled')}
+  if(audible){iconLabel(sound,'mute');sound.classList.add('enabled')}
   current.onplaying=ready
   stopVideo=playDesktop(video,'/stream/'+tab.id+'/'+level,retry)
 }
@@ -158,7 +159,7 @@ function display(tab){
   desktop.replaceChildren()
   desktop.hidden=!tab
   if(!tab)return
-  setFooter('正在连接桌面…')
+  setFooter('connecting')
   const protocol=location.protocol==='https:'?'wss:':'ws:'
   const screen=document.createElement('div')
   desktop.append(screen)
@@ -183,14 +184,14 @@ function display(tab){
     mute()
     resetStream()
     tab.broken=true
-    setFooter('桌面连接断开，正在重连…')
+    setFooter('reconnecting')
     state(tab,'stalled')
     reconnect=setTimeout(()=>{if(active===tab)display(tab)},2500)
   })
 }
 function warn(e){
   const out=$('output')
-  out.textContent=errorText(e.message)
+  showError(out,e.message)
   out.hidden=false
   clearTimeout(timer)
   timer=setTimeout(()=>out.hidden=true,6000)
@@ -199,17 +200,17 @@ async function api(action,data={}){
   const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
     signal:action==='open'?AbortSignal.timeout(75000):['status','frame','resources'].includes(action)?AbortSignal.timeout(6000):undefined,
     body:JSON.stringify({...data,action}),keepalive:action==='close'})
-  if(response.status===401){location.replace('/');throw Error('请重新登录')}
-  const result=await response.json()
-  if(result.error) throw Error(errorText(result.error))
+  if(response.status===401){location.replace('/');throw Error('signInAgain')}
+  const result=await response.json().catch(()=>{throw Error('requestFailed')})
+  if(result.error) throw Error(result.error)
   return result
 }
 const menu=$('#tabMenu'),hide=$('#hideTab')
-const names={starting:'启动中',running:'运行中',sleeping:'已睡眠',stalled:'无响应或已断开'}
+const names={starting:'starting',running:'running',sleeping:'sleeping',stalled:'stalled'}
 let target,smtpEnabled=false
 function state(tab,status){
   tab.el.dataset.state=status
-  tab.el.title=[tab.customTitle,browserName(tab.version),t(names[status]||''),tab.problem?errorText(tab.problem):'',tab.hidden?t('已隐藏'):'',tab.url].filter(Boolean).join(' · ')
+  tab.el.title=[tab.customTitle,browserName(tab.version),t(names[status]||''),tab.problem?errorText(tab.problem):'',tab.hidden?t('hidden'):'',tab.url].filter(Boolean).join(' · ')
   tab.label.setAttribute('aria-label',tab.el.title)
 }
 function showClock(tab){
@@ -226,9 +227,9 @@ function clockReading(result,start,end){
   const drift=Math.abs(delta)>5000+uncertainty
   const diff=(delta/1000).toFixed(1)
   return {
-    text:result.zone+(drift?' · '+t('时钟偏差 {0} 秒，请检查虚拟机时钟',diff):''),
-    detail:t('容器时间 {0} · 相对本机 {1} 秒（±{2} ms）',
-      new Date(result.now).toLocaleString(StationLocale.lang,{timeZone:result.zone}),diff,Math.ceil(uncertainty)),
+    get text(){return result.zone+(drift?' · '+t('clockDrift',diff):'')},
+    get detail(){return t('clockDetail',
+      new Date(result.now).toLocaleString(StationLocale.lang,{timeZone:result.zone}),diff,Math.ceil(uncertainty))},
     drift
   }
 }
@@ -236,11 +237,11 @@ async function updateResources(){
   const el=$('#resources')
   try{
     const {metrics:m,threshold,maxTabs}=await api('resources')
-    const parts=[t('标签')+' '+tabs.length+'/'+maxTabs]
+    const parts=[t('tabs')+' '+tabs.length+'/'+maxTabs]
     if(m){
       const gib=n=>(n/1024**3).toFixed(1)
-      parts.push(t('主机')+' CPU '+(m.cpu==null?'…':m.cpu+'%'),
-        t('内存')+' '+gib(m.used)+'/'+gib(m.total)+' GiB ('+Math.floor(m.percent)+'%)')
+      parts.push(t('host')+' CPU '+(m.cpu==null?'…':m.cpu+'%'),
+        t('memory')+' '+gib(m.used)+'/'+gib(m.total)+' GiB ('+Math.floor(m.percent)+'%)')
     }
     el.textContent=parts.join(' · ')
     el.classList.toggle('pressure',!!m && threshold>0 && m.percent>=threshold)
@@ -287,18 +288,18 @@ function showMenu(e,tab){
   target=tab
   const persistent=persistence&&!tab.temporary
   $('#sleepTab').hidden=!persistent
-  $('#sleepTab').textContent=t(running(tab)?'睡眠':'唤醒')
+  localized($('#sleepTab'),running(tab)?'sleep':'wake')
   $('#restartTab').hidden=!persistent||!running(tab)
   $('#autoTab').hidden=!persistent
-  $('#autoTab').textContent=t(tab.autoStart?'关闭自动启动':'开启自动启动')
+  localized($('#autoTab'),tab.autoStart?'disableAutoStart':'enableAutoStart')
   $('#deleteTab').hidden=!persistent
   hide.hidden=!running(tab)
   $('#shareTab').hidden=!running(tab)
   $('#notify').hidden=!smtpEnabled||!running(tab)
   $('#menuRecord').hidden=!playDesktop||!running(tab)
-  $('#menuRecord').textContent=t(isRecording(tab.id)?'停止录制':'开始录制')
-  hide.textContent=t(tab.hidden?'显示':'隐藏')
-  $('#notify').textContent=tab.email?t('通知')+' · '+tab.email:t('邮件通知')
+  localized($('#menuRecord'),isRecording(tab.id)?'stopRecording':'startRecording')
+  localized(hide,tab.hidden?'show':'hide')
+  $('#notify').textContent=tab.email?t('notify')+' · '+tab.email:t('emailAlerts')
   menu.hidden=false
   menu.style.left=Math.min(e.clientX,innerWidth-menu.offsetWidth)+'px'
   menu.style.top=Math.min(e.clientY,innerHeight-menu.offsetHeight)+'px'
@@ -356,7 +357,7 @@ async function openTab(){
   add.disabled=true
   add.classList.add('busy')
   add.setAttribute('aria-busy','true')
-  iconLabel(add,'启动中')
+  iconLabel(add,'starting')
   $('#start').disabled=true
   try{
     const temporary=persistence && $('#startup').value==='temporary'
@@ -371,9 +372,9 @@ async function openTab(){
     if(!active) select(tab)
     return tab
   } catch(e){
-    warn(e.name==='TimeoutError'?Error('启动超时，请检查管理服务日志'):e)
+    warn(e.name==='TimeoutError'?Error('startupTimeout'):e)
   }
-  finally{add.classList.remove('busy');add.removeAttribute('aria-busy');add.disabled=false;iconLabel(add,'添加浏览器');$('#start').disabled=false}
+  finally{add.classList.remove('busy');add.removeAttribute('aria-busy');add.disabled=false;iconLabel(add,'addBrowser');$('#start').disabled=false}
 }
 async function refresh(){
   const tab=active
@@ -422,18 +423,23 @@ document.addEventListener('pointerdown',e=>{
 window.addEventListener('resize',closePicker)
 window.addEventListener('blur',closePicker)
 const editor=$('#editor'), field=$('#field'), editForm=$('#editForm')
-const titles={date:'选择日期',time:'选择时间','datetime-local':'选择日期和时间',
-  color:'选择颜色',month:'选择月份',week:'选择周',alert:'网页提示',
-  prompt:'网页请求输入',confirm:'网页请求确认',beforeunload:'离开此网页？'}
+const titles={date:'chooseDate',time:'chooseTime','datetime-local':'chooseDateTime',
+  color:'chooseColor',month:'chooseMonth',week:'chooseWeek',alert:'pageAlert',
+  prompt:'pagePrompt',confirm:'pageConfirm',beforeunload:'leavePage'}
+function renderOrigin(){
+  const el=$('#origin')
+  el.textContent=el.dataset.source?t('currentPage')+' · '+el.dataset.source:''
+}
 function edit(info,remote=false){
   const tab=active,revision=tab.revision
   const kind=remote?info.type:info.kind
   const hasField=!remote || kind==='prompt'
-  $('#editorTitle').textContent=t(titles[kind]||'输入或选择建议')
-  $('#origin').textContent=info.source?t('当前页面')+' · '+info.source:''
+  localized($('#editorTitle'),titles[kind]||'typeSuggestion')
+  $('#origin').dataset.source=info.source||''
+  renderOrigin()
   $('#message').textContent=info.message||''
   $('#cancel').hidden=kind==='alert'
-  $('#confirm').textContent=t(kind==='beforeunload'?'离开':'确定')
+  localized($('#confirm'),kind==='beforeunload'?'leave':'ok')
   field.hidden=!hasField
   field.disabled=!hasField
   field.type=remote?'text':kind
@@ -587,12 +593,12 @@ function unmount(tab){
 }
 async function changeTab(tab,action,purge=false){
   if(!tab || tab.busy)return
-  if(['sleep','restart'].includes(action) && !window.confirm(t('此操作将停止录制并撤销分享，继续吗？')))return
+  if(['sleep','restart'].includes(action) && !window.confirm(t('stopSharingConfirm')))return
   const wasActive=active===tab
   tab.busy=true
   tab.change=(tab.change||0)+1
   state(tab,'starting')
-  if(wasActive && RFB){display(null);setFooter('标签正在切换状态，请稍后再试')}
+  if(wasActive && RFB){display(null);setFooter('tabBusy')}
   try{
     const result=await api(action,{id:tab.id,purge})
     if(action==='close')return unmount(tab)
@@ -628,11 +634,14 @@ $('#autoTab').onclick=menuAction(async tab=>{
   }catch(error){warn(error)}
 })
 let deleting
+function renderDeleteName(tab){
+  $('#deleteName').textContent=tab.label.textContent+' · '+browserName(tab.version)
+}
 function askDelete(tab){
   if(tab.busy)return
   if(!persistence||tab.temporary)return changeTab(tab,'close')
   deleting=tab
-  $('#deleteName').textContent=tab.label.textContent+' · '+tab.version
+  renderDeleteName(tab)
   $('#deleteProfile').value=tab.profile
   $('#purge').checked=false
   $('#deleteDialog').showModal()
@@ -680,7 +689,7 @@ function mountTab(tab){
   const close=document.createElement('button')
   close.textContent='×'
   tab.close=close
-  iconLabel(close,persistence&&!tab.temporary?'删除':'关闭标签页')
+  iconLabel(close,persistence&&!tab.temporary?'delete':'closeTab')
   close.onclick=()=>askDelete(tab)
   el.append(label,close)
   nav.append(el)
@@ -724,7 +733,7 @@ fetch('/versions').then(r=>{
   }
   engine.onchange=()=>{
     version.replaceChildren(...versions[engine.value].map(v=>new Option(v,v)))
-    if(versions.localChrome && engine.value==='chrome')version.add(new Option(t('本机 Chrome'),'local'),0)
+    if(versions.localChrome && engine.value==='chrome')version.add(new Option(t('localChrome'),'local'),0)
     version.selectedIndex=0
   }
   engine.onchange()
@@ -751,7 +760,7 @@ $('#notify').onclick=()=>{
   if(!notifying)return
   $('#mailTab').textContent=notifying.label.textContent
   $('#recipient').value=notifying.email||''
-  $('#mailError').textContent=''
+  showError($('#mailError'),'')
   $('#mailDialog').showModal()
 }
 $('#mailCancel').onclick=()=>$('#mailDialog').close()
@@ -763,17 +772,18 @@ $('#mailForm').onsubmit=async e=>{
     tab.email=email
     tab.el.classList.toggle('subscribed',!!email)
     $('#mailDialog').close()
-  }catch(error){$('#mailError').textContent=error.message}
+  }catch(error){showError($('#mailError'),error.message)}
 }
 
 const bookDialog=$('#bookDialog')
 let editing
 function editBook(book){
   editing=book?.id
+  $('#bookUrl').setCustomValidity?.('')
   $('#bookName').value=book?.name||''
   $('#bookUrl').value=book?.url||(!RFB && active?.url)||''
-  $('#bookSave').textContent=t(editing?'保存修改':'添加书签')
-  $('#bookError').textContent=''
+  localized($('#bookSave'),editing?'saveChanges':'addBookmark')
+  showError($('#bookError'),'')
 }
 $('#bookmarks').onclick=()=>{editBook();bookDialog.showModal()}
 $('#bookClose').onclick=()=>bookDialog.close()
@@ -781,7 +791,7 @@ async function saveBook(data){
   try{
     renderBooks(await api('bookmark',data))
     editBook()
-  }catch(error){$('#bookError').textContent=error.message}
+  }catch(error){showError($('#bookError'),error.message)}
 }
 $('#bookForm').onsubmit=e=>{
   e.preventDefault()
@@ -816,9 +826,9 @@ function renderBooks(items){
     edit.onclick=()=>editBook(book)
     const remove=document.createElement('button')
     remove.type='button'
-    remove.textContent=t('删除')
+    remove.textContent=t('delete')
     remove.onclick=()=>{
-      if(window.confirm(t('删除书签「{0}」？',book.name)))saveBook({id:book.id,remove:true})
+      if(window.confirm(t('confirmDeleteBookmark',book.name)))saveBook({id:book.id,remove:true})
     }
     row.append(edit,remove)
     list.append(row)
@@ -840,7 +850,7 @@ function updateRecording(){
   const entry=active&&isRecording(active.id)
   recordingButton.hidden=!active
   recordingButton.disabled=pendingRecords.has(active?.id)
-  iconLabel(recordingButton,entry?'停止录制':recordingButton.disabled?'准备中…':'开始录制')
+  iconLabel(recordingButton,entry?'stopRecording':recordingButton.disabled?'preparing':'startRecording')
   $('#elapsed').textContent=entry?duration(entry):''
   recordingButton.classList.toggle('recording',!!entry)
   for(const tab of tabs)tab.el.classList.toggle('recording',!!isRecording(tab.id))
@@ -858,7 +868,7 @@ async function toggleRecord(tab){
     await api(stop?'stopRecord':'record',{id:tab.id})
     if(stop){
       if(!$('#files').open)$('#files').showModal()
-      $('#fileList').textContent=t('视频整合中，请稍候…')
+      $('#fileList').textContent=t('merging')
     }
     await loadRecords()
   }catch(error){warn(error)}
@@ -887,7 +897,7 @@ async function loadRecords(){
 function renderRecords(){
   const list=$('#fileList')
   list.replaceChildren()
-  if(!records.length)list.textContent=t('还没有录像')
+  if(!records.length)list.textContent=t('noRecordings')
   for(const entry of records){
     const card=document.createElement('div')
     const name=document.createElement('b')
@@ -900,27 +910,27 @@ function renderRecords(){
     const action=document.createElement('button')
     row.append(status)
     if(entry.state==='ready'){
-      status.textContent=(entry.interrupted?t('录制中断')+' · ':'')+(entry.bytes/1048576).toFixed(1)+' MB'
+      status.textContent=(entry.interrupted?t('interrupted')+' · ':'')+(entry.bytes/1048576).toFixed(1)+' MB'
       const link=document.createElement('a')
       link.href='/download/'+entry.id
-      link.textContent=t('下载 MP4')
+      link.textContent=t('downloadMp4')
       link.download=''
       row.append(link)
     }
-    if(entry.state==='error')status.textContent=t('未能完成录制，请检查磁盘与服务日志')
+    if(entry.state==='error')status.textContent=t('recordingFailed')
     if(['ready','error'].includes(entry.state)){
-      action.textContent=t('删除')
+      action.textContent=t('delete')
       action.onclick=async()=>{
-        if(!window.confirm(t('永久删除这条录像和分段文件？')))return
+        if(!window.confirm(t('confirmDeleteRecording')))return
         try{await api('deleteRecord',{recordId:entry.id});await loadRecords()}
-        catch(error){status.textContent=error.message}
+        catch(error){showError(status,error.message)}
       }
       row.append(action)
-    }else if(entry.state==='merging')status.textContent=t('视频整合中，请稍候…')
+    }else if(entry.state==='merging')status.textContent=t('merging')
     else{
       status.dataset.duration=entry.id
       status.textContent=duration(entry)
-      action.textContent=t('停止录制')
+      action.textContent=t('stopRecording')
       action.onclick=()=>toggleRecord({id:entry.tab})
       row.append(action)
     }
@@ -931,10 +941,20 @@ function renderRecords(){
 
 document.addEventListener('languagechange',()=>{
   for(const option of engine.options)if(option.dataset.label)option.textContent=t(option.dataset.label)
-  for(const option of version.options)if(option.value==='local')option.textContent=t('本机 Chrome')
+  for(const option of version.options)if(option.value==='local')option.textContent=t('localChrome')
   for(const tab of tabs){
     updateTabTitle(tab)
     state(tab,tab.el.dataset.state)
+  }
+  dismiss()
+  showClock(active)
+  if(persistence)void updateResources()
+  if(editor.open)renderOrigin()
+  if($('#mailDialog').open && notifying)$('#mailTab').textContent=notifying.label.textContent
+  if($('#deleteDialog').open && deleting)renderDeleteName(deleting)
+  if(shareDialog.open && sharing){
+    $('#shareName').textContent=sharing.label.textContent
+    renderExpiry()
   }
   setFooter(footerMode)
   renderBooks(savedBooks)
@@ -944,14 +964,18 @@ document.addEventListener('languagechange',()=>{
 setFooter('default')
 
 const shareDialog=$('#shareDialog'),minutesInput=$('#shareMinutes'),linkInput=$('#shareUrl')
-let sharing,expiryTimer
+let sharing,expiryTimer,expiresAt
+function renderExpiry(){
+  $('#expires').textContent=expiresAt?t('expires')+' · '+new Date(expiresAt).toLocaleString(StationLocale.lang):''
+}
 function displayShare(data){
   clearTimeout(expiryTimer)
   linkInput.value=data.token?data.origin+'/#'+data.token:''
   $('#linkDetails').hidden=!data.token
-  $('#expires').textContent=data.token?t('到期时间')+' · '+new Date(data.expires).toLocaleString(StationLocale.lang):''
-  $('#generate').textContent=t(data.token?'重新生成':'生成链接')
-  $('#copyLink').textContent=t('复制链接')
+  expiresAt=data.token?data.expires:null
+  renderExpiry()
+  localized($('#generate'),data.token?'replaceLink':'createLink')
+  localized($('#copyLink'),'copyLink')
   if(data.token){
     minutesInput.value=data.minutes
     expiryTimer=setTimeout(()=>displayShare({}),data.remaining)
@@ -961,7 +985,7 @@ async function updateShare(action){
   const current=sharing
   if(!current||current.pending)return
   current.pending=true
-  $('#shareError').textContent=''
+  showError($('#shareError'),'')
   $('#generate').disabled=$('#revoke').disabled=true
   try{
     const data=await api(action,{id:current.id,minutes:minutesInput.valueAsNumber})
@@ -969,7 +993,7 @@ async function updateShare(action){
     $('#localOnly').hidden=!['localhost','127.0.0.1','[::1]'].includes(new URL(data.origin).hostname)
     displayShare(data)
   }catch(error){
-    if(current===sharing)$('#shareError').textContent=error.message
+    if(current===sharing)showError($('#shareError'),error.message)
   }finally{
     current.pending=false
     if(current===sharing)$('#generate').disabled=$('#revoke').disabled=false
@@ -977,7 +1001,7 @@ async function updateShare(action){
 }
 $('#shareTab').onclick=()=>{
   if(!target)return
-  sharing={id:target.id}
+  sharing={id:target.id,label:target.label}
   $('#shareName').textContent=target.label.textContent
   dismiss()
   minutesInput.value=10
@@ -995,8 +1019,8 @@ $('#copyLink').onclick=async()=>{
   linkInput.select()
   try{
     await navigator.clipboard.writeText(link)
-    if(linkInput.value===link)$('#copyLink').textContent=t('已复制')
+    if(linkInput.value===link)localized($('#copyLink'),'copied')
   }catch{
-    if(linkInput.value===link)$('#shareError').textContent=t('请手动复制链接')
+    if(linkInput.value===link)showError($('#shareError'),'copyManually')
   }
 }

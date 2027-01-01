@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 
-const script=readFileSync('public/theme.js','utf8')
+const script=readFileSync('public/js/theme.js','utf8')
 function page(storage){
   const root={dataset:{}},selector={},events={}
   const addEventListener=(key,handler)=>{events[key]=handler}
@@ -39,7 +39,7 @@ test('themes apply before rendering, persist between pages and sync across tabs'
 })
 
 test('login and workspace offer the same four translated themes',()=>{
-  const translations=readFileSync('public/i18n.js','utf8')
+  const translations=readFileSync('public/js/i18n.js','utf8')
   for(const name of ['login','index']){
     const html=readFileSync('public/'+name+'.html','utf8')
     const options=html.match(/<select id="theme"[\s\S]*?<\/select>/)[0]
@@ -55,7 +55,7 @@ function luminance(hex){
   return .2126*r+.7152*g+.0722*b
 }
 test('text and action colors meet contrast targets in all palettes',()=>{
-  const css=readFileSync('public/style.css','utf8')
+  const css=readFileSync('public/css/style.css','utf8')
   const palette={}
   for(const [,theme,body] of css.matchAll(/:root(?:\[data-theme=(\w+)\])?\{([^}]+)\}/g)){
     const colors=Object.fromEntries([...body.matchAll(/--([\w-]+):#([a-f0-9]{3,6})[;\n]/g)].map(([,key,hex])=>

@@ -1,7 +1,7 @@
 import {randomBytes,timingSafeEqual,createHash,randomUUID} from 'node:crypto'
 import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {address} from './session.js'
+import {address} from '../browser/session.js'
 
 const digest=value=>createHash('sha256').update(value).digest()
 const lifetime=12*3600

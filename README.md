@@ -1,6 +1,6 @@
 # browser-station
 
-**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+**English** · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md)
 
 **browser-station** lets you run Chrome and Firefox on your own NAS or server and control them from a web browser. Start a live stream on your laptop, close the workspace, then sign in from another device to pick up where you left off.
 
@@ -116,7 +116,25 @@ Set `STATION_TZ` to an IANA zone (default Asia/Shanghai). Hover over the time zo
 
 ## Operations and development
 
-- `docker compose logs -f station` follows logs. `docker compose down` stops the project. `docker compose exec station node smoke.js` creates real workers to check browser startup, VNC and H.264/AAC streaming.
+- `docker compose logs -f station` follows logs. `docker compose down` stops the project. `docker compose exec station node scripts/smoke.js` creates real workers to check browser startup, VNC and H.264/AAC streaming.
 - If Amazon ECR Public is unreachable, use `NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build`. Refresh browser build layers with `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose up -d --build`.
-- Kiri users can run `"$HOME/.kiri/bin/docker" compose up -d --build`. For a missing docker-credential-desktop helper, `./kiri-up.sh` uses a temporary Docker configuration with the Kiri socket and osxkeychain. It leaves global settings untouched and does not inherit private registry or proxy configuration. On Apple Silicon, unset `DOCKER_DEFAULT_PLATFORM` if previously forced to AMD64. Check with `docker compose exec station uname -m` (expected aarch64).
+- Kiri users can run `"$HOME/.kiri/bin/docker" compose up -d --build`. For a missing docker-credential-desktop helper, `./scripts/kiri-up.sh` uses a temporary Docker configuration with the Kiri socket and osxkeychain. It leaves global settings untouched and does not inherit private registry or proxy configuration. On Apple Silicon, unset `DOCKER_DEFAULT_PLATFORM` if previously forced to AMD64. Check with `docker compose exec station uname -m` (expected aarch64).
 - Local development requires Node.js 22+ and optionally Python 3 for email. Run `npm ci`, `npm run browsers` and `npm start`. Local Chrome can skip browser installation. This mode uses Puppeteer screenshots. Full desktop, resource controls and recording require Docker. Run `npm test` for offline tests.
+
+## Project layout
+
+Run commands from the repository root. The server entry point is `src/server.js`. The browser loads translations from `public/js/i18n.js` using the language order English, Japanese, Simplified Chinese.
+
+```text
+src/
+  browser/        docker/         media/
+  notifications/  web/            workspace/
+  server.js
+public/
+  css/            js/
+  index.html      login.html      viewer.html
+scripts/
+  install.js      kiri-up.sh      smoke.js
+tests/
+docs/
+```

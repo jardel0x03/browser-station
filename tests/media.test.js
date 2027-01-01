@@ -6,10 +6,10 @@ import {mkdtempSync,rmSync,readFileSync,readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {encodeArgs} from './media.js'
-import {recordingStore} from './recordings.js'
-import {systemCatalog} from './versions.js'
-import {launchArgs} from './desktop.js'
+import {encodeArgs} from '../src/media/media.js'
+import {recordingStore} from '../src/media/recordings.js'
+import {systemCatalog} from '../src/browser/versions.js'
+import {launchArgs} from '../src/browser/desktop.js'
 
 test('both architectures expose Google Chrome, Chromium and Firefox ESR separately',()=>{
   for(const arm of [true,false]){
@@ -55,7 +55,7 @@ test('encode live H.264/AAC, write segments, stop, merge, reopen and delete', {s
 })
 
 test('MJPEG emits separate JPEG frames and independent MP3 audio',{skip:!installed},async()=>{
-  const {imageArgs,soundArgs}=await import('./media.js')
+  const {imageArgs,soundArgs}=await import('../src/media/media.js')
   for(const [level,width] of [['low',768],['normal',1152],['high',1440]]){
     const result=spawnSync('ffmpeg',imageArgs(level,['-f','lavfi','-i','testsrc2=size=320x200:rate=10:duration=0.2']))
     assert.equal(result.status,0,result.stderr.toString())

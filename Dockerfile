@@ -17,7 +17,8 @@ RUN set -eu; case "$(dpkg --print-architecture)" in \
 WORKDIR /opt/station
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
-COPY versions.js install.js ./
+COPY src/browser/versions.js ./src/browser/
+COPY scripts/install.js ./scripts/
 RUN if [ "$(dpkg --print-architecture)" = arm64 ]; then \
       test -x /usr/bin/chromium && test -x /usr/bin/firefox-esr; \
     else npm run browsers && \
@@ -50,9 +51,10 @@ RUN set -eu; echo "Chrome release layer: $CHROME_REFRESH"; \
 ENV STATION_SYSTEM_BROWSERS=1
 COPY public ./public
 RUN mkdir -p /home/node/profile && chown node:node /home/node/profile && test -f /usr/share/novnc/core/rfb.js
-COPY resources.js workspace.js share.js media.js recordings.js admin.js notify.js mail.py desktop.js bridge.js containers.js server.js smoke.js session.js ./
+COPY src ./src
+COPY scripts/smoke.js ./scripts/
 ENV STATION_CONTAINER=1
 USER node
 EXPOSE 3210 3211
 HEALTHCHECK --interval=30s --timeout=5s CMD ["node","-e","fetch('http://127.0.0.1:3210/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-CMD ["node","server.js"]
+CMD ["node","src/server.js"]

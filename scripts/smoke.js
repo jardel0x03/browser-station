@@ -1,5 +1,5 @@
 import WebSocket from 'ws'
-import { versions } from './versions.js'
+import { versions } from '../src/browser/versions.js'
 const origin='http://127.0.0.1:3210'
 let cookie=''
 async function api(data) {

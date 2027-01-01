@@ -3,7 +3,7 @@ import {isIPv4} from 'node:net'
 import http from 'node:http'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
-import {options,platformFor,isChromium} from './versions.js'
+import {options,platformFor,isChromium} from '../browser/versions.js'
 
 function socketRequest(method,path,body){
   return new Promise((resolve,reject)=>{

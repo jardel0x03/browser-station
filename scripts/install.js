@@ -1,5 +1,5 @@
 import { install } from '@puppeteer/browsers'
-import { versions, options } from './versions.js'
+import { versions, options } from '../src/browser/versions.js'
 for (const [browser,list] of Object.entries(versions)) {
   for (const version of list) {
     if(process.argv[2] && process.argv[2] !== browser) continue

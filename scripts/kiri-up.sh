@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 export PATH="$HOME/.kiri/bin:$PATH"
 for tool in docker docker-credential-osxkeychain; do
   if [ ! -x "$HOME/.kiri/bin/$tool" ]; then

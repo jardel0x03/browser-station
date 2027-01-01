@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createPool} from './containers.js'
+import {createPool} from '../src/docker/containers.js'
 
 const open={action:'open',browser:'firefox',version:'141.0'}
 async function fixture(fail=false){
@@ -72,7 +72,7 @@ test('named profiles are isolated by version, exclusive and reusable after closi
   await pool.cleanup(true)
 })
 
-import {catalog,options,platformFor} from './versions.js'
+import {catalog,options,platformFor} from '../src/browser/versions.js'
 test('ARM64 uses installed Chromium and Firefox ESR, AMD64 retains the pinned builds',()=>{
   assert.equal(platformFor('arm64'),'linux/arm64')
   assert.equal(platformFor('x64'),'linux/amd64')
@@ -86,7 +86,7 @@ test('ARM64 uses installed Chromium and Firefox ESR, AMD64 retains the pinned bu
 })
 
 import {EventEmitter} from 'node:events'
-import {findWindow,vncReady,waitFor} from './desktop.js'
+import {findWindow,vncReady,waitFor} from '../src/browser/desktop.js'
 test('desktop startup accepts a managed window regardless of its class',()=>{
   assert.equal(findWindow('0x0000123 -1 host desktop\n0x0000abc  0 host Chromium'),'0x0000abc')
   assert.equal(findWindow(''),undefined)
@@ -106,8 +106,8 @@ test('VNC startup checks fragmented RFB handshake without starting another proce
   await assert.rejects(waitFor('VNC 握手',async()=>false,1),/VNC 握手未就绪/)
 })
 
-import {releaseBrowser} from './versions.js'
-import {launchArgs} from './desktop.js'
+import {releaseBrowser} from '../src/browser/versions.js'
+import {launchArgs} from '../src/browser/desktop.js'
 test('temporary desktops open blank and persistent desktops restore sessions',()=>{
   const release=releaseBrowser('[App]\nVersion=151.0.1\nBuildID=123')
   assert.equal(options('release','151.0.1',{release}).executablePath,'/opt/firefox/firefox')

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {address,operate} from './session.js'
-import {options} from './versions.js'
-import {handle} from './server.js'
+import {address,operate} from '../src/browser/session.js'
+import {options} from '../src/browser/versions.js'
+import {handle} from '../src/server.js'
 
 test('address handling',()=>{
   assert.equal(address(' example.org '),'https://example.org/')
@@ -54,7 +54,7 @@ test('browser choices match deployment',async()=>{
   assert.equal(res.body.firefox.length,2)
 })
 
-import {health} from './session.js'
+import {health} from '../src/browser/session.js'
 test('hidden sessions remain running unless paused or unresponsive',async()=>{
   let calls=0,finish
   const session={instance:{process:()=>null},page:{isClosed:()=>false,evaluate:async()=>1}}
@@ -72,7 +72,7 @@ test('hidden sessions remain running unless paused or unresponsive',async()=>{
 })
 
 import {EventEmitter,once} from 'node:events'
-import {trackWindows,windowAction} from './session.js'
+import {trackWindows,windowAction} from '../src/browser/session.js'
 test('new windows take over frames and input, then restore the opener',async()=>{
   function mockPage(name){
     return Object.assign(new EventEmitter(),{
@@ -110,7 +110,7 @@ test('new windows take over frames and input, then restore the opener',async()=>
   assert.equal((await frame()).image,'root')
 })
 
-import {applyChoice} from './session.js'
+import {applyChoice} from '../src/browser/session.js'
 test('native selection uses index, respects disabled and changed options, emits events once',()=>{
   const events=[]
   const node={isConnected:true,selectedIndex:0,matches:()=>false,
@@ -136,7 +136,7 @@ test('native menu clicks bypass invisible browser popup and reject stale selecti
   await assert.rejects(operate(page,choice))
 })
 
-import {applyInput} from './session.js'
+import {applyInput} from '../src/browser/session.js'
 test('native input validates bounds and emits input then change only on changes',()=>{
   const events=[]
   class Input {
@@ -182,7 +182,7 @@ test('page dialogs interrupt blocked screenshots, support cancel and prompt, rej
   assert.deepEqual(replies,[undefined,false,'中文',false])
 })
 
-import {sameOrigin} from './bridge.js'
+import {sameOrigin} from '../src/web/bridge.js'
 test('HTTP and desktop accept matching origins on published ports',async()=>{
   for(const host of ['localhost:3210','192.168.1.20:3210','nas.local:8123','[fd00::1]:3210']){
     const headers={host,origin:'http://'+host}

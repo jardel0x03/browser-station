@@ -6,8 +6,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.js",
-    "browsers": "node install.js",
+    "start": "node src/server.js",
+    "browsers": "node scripts/install.js",
+    "smoke": "node scripts/smoke.js",
     "test": "node --test"
   },
   "dependencies": {

@@ -1,5 +1,5 @@
 import {randomBytes} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {readAsset} from './assets.js'
 
 export function createShares(now=Date.now){
   const byTab=new Map(),byToken=new Map()
@@ -44,7 +44,7 @@ export function createShares(now=Date.now){
 // No admin routes, session cookies, audio, or WebSocket input on this listener.
 export function viewerHandler(shares,{stream,frame}){
   const files=new Map(['viewer.html','viewer.js','style.css','theme.js','i18n.js','player.js'].map(file=>[
-    file==='viewer.html'?'/':'/'+file,readFileSync(new URL('./public/'+file,import.meta.url))
+    file==='viewer.html'?'/':'/'+file,readAsset(file)
   ]))
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store')

@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {versions,browsers} from './versions.js'
+import {versions,browsers} from '../browser/versions.js'
 
 const busy='标签正在切换状态，请稍后再试'
 export function createWorkspace(dir,pool,live,{stop,started,protectedTab,idleMinutes=0}){

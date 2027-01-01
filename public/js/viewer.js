@@ -18,7 +18,7 @@ function clear(){
   if(frameUrl)URL.revokeObjectURL(frameUrl)
   timer.textContent=''
 }
-function end(key='分享已过期或失效'){
+function end(key='linkExpired'){
   clear()
   message(key)
 }
@@ -77,12 +77,12 @@ async function check(id){
           stop=null
           started=false
           video.hidden=true
-          message('H.264 视频中断，正在重新连接…')
+          message('videoReconnect')
         },id)
-      }catch{return end('浏览器不支持视频播放')}
+      }catch{return end('unsupportedVideo')}
     }
   }catch{
-    if(id===token && !started)message('桌面连接断开，正在重连…')
+    if(id===token && !started)message('reconnecting')
   }finally{
     checking=false
     if(id===token)setTimeout(()=>check(id),3000)
@@ -94,7 +94,7 @@ function begin(){
   started=checking=false
   token=location.hash.slice(1)
   if(!/^[a-f0-9]{64}$/.test(token))return end()
-  message('正在连接桌面…')
+  message('connecting')
   interval=setInterval(tick,500)
   check(token)
 }

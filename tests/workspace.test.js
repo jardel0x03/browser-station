@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {createWorkspace} from './workspace.js'
-import {createPool} from './containers.js'
-import {firefoxRestore} from './desktop.js'
+import {createWorkspace} from '../src/workspace/workspace.js'
+import {createPool} from '../src/docker/containers.js'
+import {firefoxRestore} from '../src/browser/desktop.js'
 
 const open={action:'open',browser:'firefox',version:'141.0'}
 function directory(t){
@@ -133,7 +133,7 @@ test('Firefox session restore preserves existing user preferences and is idempot
   assert.equal(text.match(/browser.startup.page/g).length,1)
 })
 
-import {hostSampler,resourceLimits} from './resources.js'
+import {hostSampler,resourceLimits} from '../src/docker/resources.js'
 
 test('apply worker limits and lower the limit without losing saved profiles',async t=>{
   const dir=directory(t)

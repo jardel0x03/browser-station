@@ -16,13 +16,13 @@ export function playDesktop(video,url,onError,token){
       try{
         const response=await fetch(url,{signal:controller.signal,
           ...(token?{credentials:'omit',headers:{Authorization:'Bearer '+token}}:{})})
-        if(!response.ok)throw Error('无法连接视频流')
+        if(!response.ok)throw Error('videoConnectFailed')
         const reader=response.body.getReader()
         const buffer=media.addSourceBuffer(type)
         function update(operation){
           return new Promise((resolve,reject)=>{
             const done=()=>{buffer.removeEventListener('error',error);resolve()}
-            const error=()=>{buffer.removeEventListener('updateend',done);reject(Error('视频格式错误'))}
+            const error=()=>{buffer.removeEventListener('updateend',done);reject(Error('invalidVideo'))}
             buffer.addEventListener('updateend',done,{once:true})
             buffer.addEventListener('error',error,{once:true})
             operation()

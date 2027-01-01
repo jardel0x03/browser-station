@@ -1,20 +1,21 @@
-import {hostSampler} from './resources.js'
-import {createWorkspace} from './workspace.js'
-import {createShares,viewerHandler} from './share.js'
-import {recordingStore} from './recordings.js'
-import {capture,relay} from './media.js'
-import {audioReady} from './desktop.js'
-import {createAuth,bookmarkStore} from './admin.js'
-import {configured,createMonitor} from './notify.js'
-import {attachDesktop,sameOrigin} from './bridge.js'
-import {startDesktop,desktopStatus,stopDesktop,visit} from './desktop.js'
-import {createPool} from './containers.js'
+import {readAsset} from './web/assets.js'
+import {hostSampler} from './docker/resources.js'
+import {createWorkspace} from './workspace/workspace.js'
+import {createShares,viewerHandler} from './web/share.js'
+import {recordingStore} from './media/recordings.js'
+import {capture,relay} from './media/media.js'
+import {audioReady} from './browser/desktop.js'
+import {createAuth,bookmarkStore} from './web/admin.js'
+import {configured,createMonitor} from './notifications/notify.js'
+import {attachDesktop,sameOrigin} from './web/bridge.js'
+import {startDesktop,desktopStatus,stopDesktop,visit} from './browser/desktop.js'
+import {createPool} from './docker/containers.js'
 import {pathToFileURL} from "node:url"
 import http from 'node:http'
 import {readFileSync,existsSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
-import {versions,options,labels} from './versions.js'
-import {trackWindows,windowAction,health} from './session.js'
+import {versions,options,labels} from './browser/versions.js'
+import {trackWindows,windowAction,health} from './browser/session.js'
 
 const port = Number(process.env.PORT || 3210)
 const container = process.env.STATION_CONTAINER === '1'
@@ -60,10 +61,10 @@ const workspace=pool?createWorkspace(process.env.STATION_DATA||'.station-data',p
     item.tab===id && ['starting','recording'].includes(item.state))
 }):null
 if(smtp)setInterval(()=>alerts.check(),15000).unref()
-const loginPage=readFileSync('public/login.html')
+const loginPage=readAsset('login.html')
 
 const assets = new Map(['index.html','app.js','style.css','player.js','i18n.js','theme.js'].map((file,i)=>
-  [i?'/'+file:'/', [ ['text/html','text/javascript','text/css','text/javascript','text/javascript','text/javascript'][i],readFileSync('public/'+file) ]]))
+  [i?'/'+file:'/', [ ['text/html','text/javascript','text/css','text/javascript','text/javascript','text/javascript'][i],readAsset(file) ]]))
 async function open({browser,version}) {
 
   if(sessions.size>=8) throw Error('最多同时打开 8 个标签页')

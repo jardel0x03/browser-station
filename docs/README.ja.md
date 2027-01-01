@@ -1,6 +1,6 @@
 # browser-station
 
-[English](README.md) · [简体中文](README.zh-CN.md) · **日本語**
+[English](../README.md) · [简体中文](README.zh-CN.md) · **日本語**
 
 **browser-station** は、自分の NAS やサーバーで Chrome と Firefox を動かし、手元のウェブブラウザーから操作できるセルフホスト型のワークスペースです。パソコンでライブ配信を開いたあと、ワークスペースを閉じてもリモート側で再生を続けられます。別の端末からログインすれば、そのまま視聴を再開できます。
 
@@ -116,7 +116,25 @@ H.264 は分割 MP4 と 64 kbps AAC を使い、通信量を抑えます。MJPEG
 
 ## 運用と開発
 
-- ログは `docker compose logs -f station`、停止は `docker compose down` です。`docker compose exec station node smoke.js` は実際にブラウザーコンテナを作成し、起動、VNC、H.264/AAC を検査します。
+- ログは `docker compose logs -f station`、停止は `docker compose down` です。`docker compose exec station node scripts/smoke.js` は実際にブラウザーコンテナを作成し、起動、VNC、H.264/AAC を検査します。
 - Amazon ECR Public に接続できない場合は `NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build` を使えます。ブラウザーのビルドキャッシュは `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose up -d --build` で更新します。
-- Kiri では `"$HOME/.kiri/bin/docker" compose up -d --build` を使えます。docker-credential-desktop が見つからない場合は `./kiri-up.sh` を実行してください。Kiri ソケットと osxkeychain を使う一時設定を作り、グローバル設定は変更しません。プライベートレジストリやプロキシの設定は引き継ぎません。Apple Silicon で AMD64 に固定した場合は `unset DOCKER_DEFAULT_PLATFORM` を実行し、`docker compose exec station uname -m` で aarch64 を確認します。
+- Kiri では `"$HOME/.kiri/bin/docker" compose up -d --build` を使えます。docker-credential-desktop が見つからない場合は `./scripts/kiri-up.sh` を実行してください。Kiri ソケットと osxkeychain を使う一時設定を作り、グローバル設定は変更しません。プライベートレジストリやプロキシの設定は引き継ぎません。Apple Silicon で AMD64 に固定した場合は `unset DOCKER_DEFAULT_PLATFORM` を実行し、`docker compose exec station uname -m` で aarch64 を確認します。
 - ローカル開発では Node.js 22 以上を使用し、メール通知には Python 3 を用意します。`npm ci`、`npm run browsers`、`npm start` の順に実行します。ローカル Chrome を使う場合はブラウザーのインストールを省略できます。開発モードは Puppeteer のスクリーンショット方式です。デスクトップ、リソース管理、録画には Docker が必要です。`npm test` はオフラインテストです。
+
+## ディレクトリ構成
+
+コマンドはリポジトリのルートで実行します。サーバーの起動ファイルは `src/server.js` です。画面の翻訳は `public/js/i18n.js` に英語、日本語、簡体字中国語の順で定義します。
+
+```text
+src/
+  browser/        docker/         media/
+  notifications/  web/            workspace/
+  server.js
+public/
+  css/            js/
+  index.html      login.html      viewer.html
+scripts/
+  install.js      kiri-up.sh      smoke.js
+tests/
+docs/
+```

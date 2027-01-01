@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {createAuth,bookmarkStore} from './admin.js'
-import {createMonitor,configured,validEmail} from './notify.js'
-import {handle} from './server.js'
+import {createAuth,bookmarkStore} from '../src/web/admin.js'
+import {createMonitor,configured,validEmail} from '../src/notifications/notify.js'
+import {handle} from '../src/server.js'
 import {EventEmitter} from 'node:events'
-import {attachDesktop} from './bridge.js'
+import {attachDesktop} from '../src/web/bridge.js'
 
 test('login uses configured credentials and revokes active connections on logout',()=>{
   const auth=createAuth({ADMIN_USER:'custom',ADMIN_PASSWORD:'test'})

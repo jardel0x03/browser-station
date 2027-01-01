@@ -2,33 +2,33 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title data-i18n="登录 · Browser Station">Sign in · Browser Station</title>
+<title data-i18n="loginTitle">Sign in · Browser Station</title>
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/style.css">
 <body class="login">
 <div class="preferences">
-<select id="theme" aria-label="Theme" data-i18n-aria-label="主题" title="Theme" data-i18n-title="主题">
-  <option value="contrast" data-i18n="高对比度">High contrast</option>
-  <option value="purple" data-i18n="紫白" selected>Purple &amp; white</option>
-  <option value="pink" data-i18n="粉白">Pink &amp; white</option>
-  <option value="dark" data-i18n="暗色">Dark</option>
+<select id="theme" aria-label="Theme" data-i18n-aria-label="theme" title="Theme" data-i18n-title="theme">
+  <option value="contrast" data-i18n="contrast">High contrast</option>
+  <option value="purple" data-i18n="purple" selected>Purple &amp; white</option>
+  <option value="pink" data-i18n="pink">Pink &amp; white</option>
+  <option value="dark" data-i18n="dark">Dark</option>
 </select>
-<select id="language" aria-label="Language" data-i18n-aria-label="语言" title="Language" data-i18n-title="语言"><option value="en">English</option><option value="ja">日本語</option><option value="zh-CN">中文</option></select>
+<select id="language" aria-label="Language" data-i18n-aria-label="language" title="Language" data-i18n-title="language"><option value="en">English</option><option value="ja">日本語</option><option value="zh-CN">中文</option></select>
 </div>
 <form id="login" class="panel">
   <div class="logo" aria-hidden="true"><span class="smile"></span></div>
   <h1>Browser Station</h1>
-  <p data-i18n="使用管理员账号登录">Sign in with your administrator account</p>
-  <label><span data-i18n="账号">Username</span> <input name="user" autocomplete="username" placeholder="Admin username" data-i18n-placeholder="管理员账号" required autofocus></label>
-  <label><span data-i18n="密码">Password</span> <input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" data-i18n-placeholder="输入密码" required></label>
+  <p data-i18n="loginHelp">Sign in with your administrator account</p>
+  <label><span data-i18n="username">Username</span> <input name="user" autocomplete="username" placeholder="Admin username" data-i18n-placeholder="adminUser" required autofocus></label>
+  <label><span data-i18n="password">Password</span> <input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" data-i18n-placeholder="passwordHint" required></label>
   <span role="alert"></span>
-  <button class="primary" data-i18n="登录">Sign in</button>
+  <button class="primary" data-i18n="signIn">Sign in</button>
 </form>
 <script src="/i18n.js"></script>
 <script>
 const form=document.querySelector('form')
 let errorText=''
-function showError(){form.querySelector('[role=alert]').textContent=StationLocale.t(errorText)}
+function showError(){form.querySelector('[role=alert]').textContent=StationLocale.errorText(errorText)}
 document.addEventListener('languagechange',showError)
 form.onsubmit=async e=>{
   e.preventDefault()
@@ -37,7 +37,7 @@ form.onsubmit=async e=>{
   try{
     const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:'login',...Object.fromEntries(new FormData(form))})})
-    if(!res.ok)throw Error((await res.json()).error)
+    if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'requestFailed')
     location.replace('/')
   }catch(error){errorText=error.message;showError()}
   finally{button.disabled=false}

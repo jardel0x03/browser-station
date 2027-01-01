@@ -1,6 +1,6 @@
 # browser-station
 
-[English](README.md) · **简体中文** · [日本語](README.ja.md)
+[English](../README.md) · **简体中文** · [日本語](README.ja.md)
 
 **browser-station** 是一个可以部署在 NAS 或服务器上的自托管远程浏览器工作台。你可以在电脑上打开直播，关闭工作台页面后让远程浏览器继续播放，再从另一台设备登录，接着观看。
 
@@ -29,7 +29,7 @@ Compose 会读取项目根目录的 .env。首次部署可以复制 .env.example
 - 两种模式都支持省流、均衡和高清。MJPEG 三档分别为 768×480 12 fps、1152×720 20 fps、1440×900 30 fps。切换不会重启远程浏览器，录像和分享仍用 H.264。
 - 通过 SMTP_HOST、SMTP_PORT、SMTP_SECURE、SMTP_USER、SMTP_PASSWORD、SMTP_FROM 配置邮件。587 端口使用 STARTTLS，465 端口设置 SMTP_SECURE=true。发件地址留空时使用邮箱形式的 SMTP_USER。密码建议使用服务商提供的授权码。管理容器需要能访问 SMTP 服务器。本地开发还需 Python 3。
 - 配置后右键工作台标签，选择「邮件通知」，填写一个收件邮箱。持久化标签会同时保存收件邮箱。清空并保存即可取消。管理端每 15 秒检查一次，浏览器无响应、桌面断连或工作台超过 2 分钟没有心跳，连续两次异常才通知。持续故障只通知一次，再次发送至少间隔 5 分钟。主动隐藏、切换和正常关闭不通知。管理服务自身停机或网络中断时无法保证投递。
-- 修改运行时配置后执行 `docker compose up -d --force-recreate`。首次应用代码变更需要加 `--build`。本地直接启动可使用 `node --env-file=.env server.js`。
+- 修改运行时配置后执行 `docker compose up -d --force-recreate`。首次应用代码变更需要加 `--build`。本地直接启动可使用 `node --env-file=.env src/server.js`。
 
 ## Docker Compose 部署
 
@@ -50,7 +50,7 @@ NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build
 首次构建需要联网下载依赖和对应架构的浏览器。打开 http://127.0.0.1:3210 ，选择版本并添加标签。局域网设备可用宿主机 IP 或 NAS 主机名替换 127.0.0.1。远程访问 NAS 可通过 SSH 转发，在电脑上执行 `ssh -N -L 3210:127.0.0.1:3210 用户名@NAS地址` 后访问相同网址。
 
 - `docker compose logs -f station` 查看管理服务日志。
-- `docker compose exec station node smoke.js` 会创建实际浏览器容器，依次检查镜像内各版本的启动、VNC 控制连接和 H.264/AAC 流。
+- `docker compose exec station node scripts/smoke.js` 会创建实际浏览器容器，依次检查镜像内各版本的启动、VNC 控制连接和 H.264/AAC 流。
 - `docker compose down` 停止服务。重启会清理同项目遗留的浏览器容器，并用原有数据卷恢复持久化标签。请保留 Compose 项目名和数据卷。
 - 仅运行一个管理服务实例，每个实例默认最多 8 个浏览器。浏览器容器在项目网络上通信，使用独立随机令牌，不发布宿主机端口。每个浏览器容器启动 Xvfb、Openbox、桌面版 Chrome 或 Firefox 和仅监听回环地址的 x11vnc。桌面分辨率 1440 × 900。noVNC 仅负责键鼠输入，画面和声音通过已登录的 HTTP 流接收。
 - 默认跟随 Docker 主机架构构建，浏览器容器跟随管理镜像架构。ARM64 和 AMD64 都提供 Google Chrome 官方稳定版、Chromium、Firefox 正式版和 Firefox ESR。AMD64 额外保留固定版本的 Chrome for Testing 和 Firefox。不支持 32 位 ARM。
@@ -120,7 +120,7 @@ AUTO_SLEEP_MINUTES=0
 
 ### Kiri
 
-如果从 Docker Desktop 切换到 Kiri 后提示找不到 docker-credential-desktop，在项目目录执行 `./kiri-up.sh`。脚本仅为本次构建和启动创建临时 Docker 配置，使用 Kiri 的 osxkeychain 助手和套接字，不修改全局配置，也不继承原配置的私有仓库登录信息或代理设置。
+如果从 Docker Desktop 切换到 Kiri 后提示找不到 docker-credential-desktop，在项目目录执行 `./scripts/kiri-up.sh`。脚本仅为本次构建和启动创建临时 Docker 配置，使用 Kiri 的 osxkeychain 助手和套接字，不修改全局配置，也不继承原配置的私有仓库登录信息或代理设置。
 
 使用 Kiri 提供的 Docker CLI。若终端未加载 PATH，可使用 `"$HOME/.kiri/bin/docker" compose up -d --build`。项目使用 /var/run/docker.sock，容器运行环境也需要支持对应的套接字挂载。Apple Silicon 上如曾设置 DOCKER_DEFAULT_PLATFORM=linux/amd64，请先执行 `unset DOCKER_DEFAULT_PLATFORM` 并重新构建。执行 `docker compose exec station uname -m` 可检查架构，ARM64 应显示 aarch64。
 
@@ -174,3 +174,21 @@ ports:
 ```
 
 请勿将管理端口暴露到公网。管理端使用 HTTPS 反向代理时，保留包含外部端口的 Host，覆盖 X-Forwarded-Proto 为 https，并转发 WebSocket 升级请求。工作台和观看页需要各自的 HTTPS 入口。
+
+## 项目结构
+
+所有命令均在项目根目录运行。服务入口是 `src/server.js`。界面文案集中在 `public/js/i18n.js`，每条依次为英文、日文、简体中文。
+
+```text
+src/
+  browser/        docker/         media/
+  notifications/  web/            workspace/
+  server.js
+public/
+  css/            js/
+  index.html      login.html      viewer.html
+scripts/
+  install.js      kiri-up.sh      smoke.js
+tests/
+docs/
+```

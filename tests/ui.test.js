@@ -8,7 +8,7 @@ function locale(saved){
   const storage=new Map([['station.language',saved]])
   const context={document:{querySelector:()=>select,querySelectorAll:()=>[],documentElement:{},dispatchEvent(){}},
     Event,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}}
-  vm.runInNewContext(readFileSync('public/i18n.js','utf8'),context)
+  vm.runInNewContext(readFileSync('public/js/i18n.js','utf8'),context)
   return {lang:context.StationLocale,select,storage}
 }
 test('language defaults to English and saves Japanese and Chinese without reloading',()=>{
@@ -51,7 +51,7 @@ test('opening in background, hiding and restoring tabs',async()=>{
     if(action==='closePopup'){depth--;revision++}
     if(action==='frame'){frames++;return {revision,depth,image:String(id),url:'about:blank'}}
   }})
-  vm.runInNewContext(readFileSync('public/app.js','utf8'),{
+  vm.runInNewContext(readFileSync('public/js/app.js','utf8'),{
     StationLocale:locale().lang,document:{querySelector:$,createElement:element,addEventListener(){}},
     window:element(),fetch,Option:class{constructor(label,value){this.dataset={};this.value=value;this.textContent=label}},innerWidth:1000,innerHeight:800,
     URL,clearTimeout,AbortSignal,setInterval:fn=>{refresh=fn},setTimeout(){}
@@ -174,7 +174,7 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   $('#engine').options=[]
   $('#engine').add=option=>$('#engine').options.push(option)
   $('#engine').value='chrome'
-  const script=readFileSync('public/app.js','utf8')
+  const script=readFileSync('public/js/app.js','utf8')
     .replace("await import('/player.js')","{playDesktop:fakePlayer}")
     .replace("await import('/novnc/core/rfb.js')","{default:FakeRFB}")
   const language=locale(),listeners={}
@@ -293,7 +293,7 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
 })
 
 test('clock warning accounts for request delay and detects positive and negative drift',()=>{
-  const script=readFileSync('public/app.js','utf8')
+  const script=readFileSync('public/js/app.js','utf8')
   const clock=vm.runInNewContext('('+script.slice(script.indexOf('function clockReading'),script.indexOf('async function updateResources'))+')',{StationLocale:locale().lang,t:locale().lang.t})
   const result=now=>clock({zone:'Asia/Shanghai',now},10000,13000)
   assert.equal(result(11500).text,'Asia/Shanghai')

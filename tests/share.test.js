@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createShares,viewerHandler} from './share.js'
+import {createShares,viewerHandler} from '../src/web/share.js'
 
 test('one link per tab, valid for 10 minutes by default and at most a day',()=>{
   const shares=createShares(()=>100)
