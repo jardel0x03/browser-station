@@ -54,13 +54,14 @@ export function vncReady(dial=connect){
   return new Promise((resolve,reject)=>{
     const socket=dial(5900,'127.0.0.1')
     let banner=''
-    socket.setTimeout(800,()=>socket.destroy(Error('Handshake timed out.')))
+    socket.setTimeout(2500,()=>socket.destroy(Error('Handshake timed out.')))
     socket.once('error',reject)
-    socket.once('close',()=>resolve(false))
+    socket.once('close',()=>reject(Error('VNC closed the connection before sending its greeting.')))
     socket.on('data',bytes=>{
       banner+=bytes.toString('ascii')
       if(banner.length>=12){
-        resolve(/^RFB 003\.\d{3}\n/.test(banner))
+        if(/^RFB 003\.\d{3}\n/.test(banner))resolve(true)
+        else reject(Error('Invalid VNC greeting.'))
         socket.destroy()
       }
     })
@@ -111,13 +112,17 @@ export async function startDesktop(browser,version,restore=false){
   }catch(error){console.warn('Audio service is not ready',error.message)}
   currentBrowser={browser,executable}
   if(restore && !isChromium(browser))await firefoxRestore(profile)
+  // The bridge and readiness probe both use IPv4 loopback inside the worker.
+  launch('x11vnc',['-display',':99','-listen','127.0.0.1','-no6','-nolookup','-rfbport','5900',
+    '-forever','-shared','-nopw','-xkb','-nofb'])
   browserProcess=launch(executable,launchArgs(browser,restore))
-  launch('x11vnc',['-display',':99','-localhost','-rfbport','5900','-forever','-shared','-nopw','-xkb','-nofb'])
-  await waitFor('VNC handshake',vncReady,5000)
-  const window=await waitFor(labels[browser]+' window',async()=>{
-    const {stdout}=await check('wmctrl','-l')
-    return findWindow(stdout)
-  },15000)
+  const [window]=await Promise.all([
+    waitFor(labels[browser]+' window',async()=>{
+      const {stdout}=await check('wmctrl','-l')
+      return findWindow(stdout)
+    },15000),
+    waitFor('VNC handshake',vncReady,15000)
+  ])
   await check('wmctrl','-i','-r',window,'-b','add,maximized_vert,maximized_horz').catch(()=>{})
   if(bootFailure)throw bootFailure
   ready=true

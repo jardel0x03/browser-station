@@ -106,6 +106,26 @@ test('VNC startup checks fragmented RFB handshake without starting another proce
   await assert.rejects(waitFor('VNC handshake',async()=>false,1),/VNC handshake is not ready/)
 })
 
+test('VNC startup reports incomplete and invalid greetings and retries transient failures',async()=>{
+  function probe(banner){
+    return vncReady(()=>{
+      const socket=new EventEmitter()
+      socket.setTimeout=()=>{}
+      socket.destroy=()=>socket.emit('close')
+      queueMicrotask(()=>{
+        socket.emit('data',Buffer.from(banner))
+        socket.destroy()
+      })
+      return socket
+    })
+  }
+  await assert.rejects(probe('RFB '),/closed the connection/)
+  await assert.rejects(probe('not a greeting'),/Invalid VNC greeting/)
+  let attempts=0
+  assert.equal(await waitFor('VNC handshake',()=>probe(++attempts===1?'':'RFB 003.008\n'),2000),true)
+  assert.equal(attempts,2)
+})
+
 import {releaseBrowser} from '../src/browser/versions.js'
 import {launchArgs} from '../src/browser/desktop.js'
 test('temporary desktops open blank and persistent desktops restore sessions',()=>{

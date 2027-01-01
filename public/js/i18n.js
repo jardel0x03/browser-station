@@ -203,6 +203,8 @@ globalThis.StationLocale=(()=>{
     'invalidVideo':["Invalid video format.","動画形式が無効です。","视频格式错误"],
     'windowLabel':["{0} window","{0} ウィンドウ","{0} 窗口"],
     'notReady':["{0} is not ready","{0} の準備ができていません","{0}未就绪"],
+    'vncClosed':['VNC closed the connection before sending its greeting.','VNC の初期応答前に接続が切れました。','VNC 在发送握手信息前关闭了连接。'],
+    'vncInvalid':['Invalid VNC greeting.','VNC の初期応答が不正です。','VNC 握手信息格式无效。'],
     'vncHandshake':["VNC handshake","VNC ハンドシェイク","VNC 握手"],
     'exited':["{0} exited ({1})","{0} が終了しました（{1}）","{0} 已退出 {1}"],
     'required':["Please fill out this field.","この項目を入力してください。","请填写此字段"],
