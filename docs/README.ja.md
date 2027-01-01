@@ -18,19 +18,25 @@
 
 ## セットアップ
 
-Docker Engine と Docker Compose v2 を用意してください。管理サービスは `/var/run/docker.sock` を使用します。ホストに Node.js をインストールする必要はありません。初回ビルドにはインターネット接続が必要です。
+Docker Engine と Docker Compose v2 を用意してください。管理サービスは `/var/run/docker.sock` を使用します。ホストに Node.js をインストールする必要はありません。初回のイメージ取得にはインターネット接続が必要です。
 
 1. 初回のみ `.env.example` を `.env` にコピーします。既存の設定があればそのまま編集します。
 2. 起動前に `ADMIN_PASSWORD` を変更します。既定のユーザー名は `jardel`、パスワードは `mjardel` です。`$` や `#` を含む値はシングルクォートで囲んでください。
 3. プロジェクトのルートで次のコマンドを実行します。
 
 ```sh
-docker compose up -d --build
+docker compose up -d
+```
+
+既定の `docker-compose.yaml` は起動時に Docker Hub から `jardelcheung/browser-station:latest` を取得します。ソースからビルドする場合は次の開発用設定を使います。管理サービスとブラウザーコンテナはともに `browser-station:local` を使用します。両方の Compose ファイルを同じディレクトリに置いてください。Kiri では `./scripts/kiri-up.sh dev` も使えます。
+
+```sh
+docker compose -f docker-compose.dev.yaml up -d --build
 ```
 
 [ワークスペース](http://127.0.0.1:3210) を開き、ログインしてブラウザーとバージョンを選び、**＋** を押します。LAN からは NAS のホスト名または IP アドレスとポート 3210 を使います。URL はリモートブラウザーのアドレスバーに入力してください。表示中のタブがある場合はバックグラウンドで追加されます。
 
-**アクセス権限**　管理コンテナは root で Docker ソケットを使用し、ホストを制御できる権限を持ちます。信頼できるネットワーク内で管理サービスを 1 インスタンスだけ運用してください。既定では全インターフェースで管理用の 3210 と閲覧用の 3211 を公開します。管理ポートをインターネットに公開しないでください。ローカルのみに制限する場合は compose.yaml の station サービスを次のように変更し、`docker compose up -d` を実行します。
+**アクセス権限**　管理コンテナは root で Docker ソケットを使用し、ホストを制御できる権限を持ちます。信頼できるネットワーク内で管理サービスを 1 インスタンスだけ運用してください。既定では全インターフェースで管理用の 3210 と閲覧用の 3211 を公開します。管理ポートをインターネットに公開しないでください。ローカルのみに制限する場合は docker-compose.yaml の station サービスを次のように変更し、`docker compose up -d` を実行します。
 
 ```yaml
 ports:
@@ -123,8 +129,8 @@ H.264 は分割 MP4 と 64 kbps AAC を使い、通信量を抑えます。MJPEG
 ## 運用と開発
 
 - ログは `docker compose logs -f station`、停止は `docker compose down` です。`docker compose exec station node scripts/smoke.js` は実際にブラウザーコンテナを作成し、起動、VNC、H.264/AAC を検査します。
-- Amazon ECR Public に接続できない場合は `NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build` を使えます。ブラウザーのビルドキャッシュは `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose up -d --build` で更新します。
-- Kiri では `"$HOME/.kiri/bin/docker" compose up -d --build` を使えます。docker-credential-desktop が見つからない場合は `./scripts/kiri-up.sh` を実行してください。Kiri ソケットと osxkeychain を使う一時設定を作り、グローバル設定は変更しません。プライベートレジストリやプロキシの設定は引き継ぎません。Apple Silicon で AMD64 に固定した場合は `unset DOCKER_DEFAULT_PLATFORM` を実行し、`docker compose exec station uname -m` で aarch64 を確認します。
+- Amazon ECR Public に接続できない場合は `NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose -f docker-compose.dev.yaml up -d --build` を使えます。ブラウザーのビルドキャッシュは `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose -f docker-compose.dev.yaml up -d --build` で更新します。
+- Kiri では `"$HOME/.kiri/bin/docker" compose up -d` を使えます。docker-credential-desktop が見つからない場合は `./scripts/kiri-up.sh` を実行してください。Kiri ソケットと osxkeychain を使う一時設定を作り、グローバル設定は変更しません。プライベートレジストリやプロキシの設定は引き継ぎません。Apple Silicon で AMD64 に固定した場合は `unset DOCKER_DEFAULT_PLATFORM` を実行し、`docker compose exec station uname -m` で aarch64 を確認します。
 - ローカル開発では Node.js 22 以上を使用し、メール通知には Python 3 を用意します。`npm ci`、`npm run browsers`、`npm start` の順に実行します。ローカル Chrome を使う場合はブラウザーのインストールを省略できます。開発モードは Puppeteer のスクリーンショット方式です。デスクトップ、リソース管理、録画には Docker が必要です。`npm test` はオフラインテストです。
 
 ## ディレクトリ構成

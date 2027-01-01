@@ -1,0 +1,23 @@
+services:
+  station:
+    extends:
+      file: docker-compose.yaml
+      service: station
+    image: &station_image browser-station:local
+    pull_policy: build
+    build:
+      context: .
+      args:
+        CHROME_REFRESH: ${CHROME_REFRESH:-stable}
+        FIREFOX_REFRESH: ${FIREFOX_REFRESH:-stable}
+        NODE_IMAGE: ${NODE_IMAGE:-public.ecr.aws/docker/library/node:22-bookworm-slim}
+    environment:
+      STATION_IMAGE: *station_image
+
+# Compose extends inherits the service, but not top-level resources.
+networks:
+  browsers:
+    name: ${COMPOSE_PROJECT_NAME}_browsers
+
+volumes:
+  station_data:

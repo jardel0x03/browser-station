@@ -18,14 +18,20 @@ Each workspace tab runs a separate browser in its own Docker container. You can 
 
 ## Quick start
 
-Install Docker Engine and Docker Compose v2. The manager needs the Docker socket at `/var/run/docker.sock`. No host installation of Node.js is required. The first build downloads dependencies and browsers.
+Install Docker Engine and Docker Compose v2. The manager needs the Docker socket at `/var/run/docker.sock`. No host installation of Node.js is required. The first pull requires internet access.
 
 1. For a new installation, copy `.env.example` to `.env`. Keep any existing configuration.
 2. Set a private `ADMIN_PASSWORD` before starting. The fallback credentials are `jardel` / `mjardel`. Quote values containing `$` or `#` with single quotes.
 3. Run the following command in the project directory.
 
 ```sh
-docker compose up -d --build
+docker compose up -d
+```
+
+By default, `docker-compose.yaml` pulls `jardelcheung/browser-station:latest` from Docker Hub on startup. For local source changes, use the development configuration below. It builds `browser-station:local` for both the manager and browser workers. Keep both Compose files together. With Kiri, use `./scripts/kiri-up.sh dev` for a local build.
+
+```sh
+docker compose -f docker-compose.dev.yaml up -d --build
 ```
 
 Open [the workspace](http://127.0.0.1:3210) or use your NAS hostname or LAN IP on port 3210. Sign in, select a browser and version, and click **+**. Use the remote browser's address bar. New desktops open in the background when another is in use.
@@ -123,8 +129,8 @@ Set `STATION_TZ` to an IANA zone (default Asia/Shanghai). Hover over the time zo
 ## Operations and development
 
 - `docker compose logs -f station` follows logs. `docker compose down` stops the project. `docker compose exec station node scripts/smoke.js` creates real workers to check browser startup, VNC and H.264/AAC streaming.
-- If Amazon ECR Public is unreachable, use `NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build`. Refresh browser build layers with `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose up -d --build`.
-- Kiri users can run `"$HOME/.kiri/bin/docker" compose up -d --build`. For a missing docker-credential-desktop helper, `./scripts/kiri-up.sh` uses a temporary Docker configuration with the Kiri socket and osxkeychain. It leaves global settings untouched and does not inherit private registry or proxy configuration. On Apple Silicon, unset `DOCKER_DEFAULT_PLATFORM` if previously forced to AMD64. Check with `docker compose exec station uname -m` (expected aarch64).
+- If Amazon ECR Public is unreachable, use `NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose -f docker-compose.dev.yaml up -d --build`. Refresh browser build layers with `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose -f docker-compose.dev.yaml up -d --build`.
+- Kiri users can run `"$HOME/.kiri/bin/docker" compose up -d`. For a missing docker-credential-desktop helper, `./scripts/kiri-up.sh` uses a temporary Docker configuration with the Kiri socket and osxkeychain. It leaves global settings untouched and does not inherit private registry or proxy configuration. On Apple Silicon, unset `DOCKER_DEFAULT_PLATFORM` if previously forced to AMD64. Check with `docker compose exec station uname -m` (expected aarch64).
 - Local development requires Node.js 22+ and optionally Python 3 for email. Run `npm ci`, `npm run browsers` and `npm start`. Local Chrome can skip browser installation. This mode uses Puppeteer screenshots. Full desktop, resource controls and recording require Docker. Run `npm test` for offline tests.
 
 ## Project layout

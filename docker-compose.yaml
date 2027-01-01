@@ -1,12 +1,7 @@
 services:
   station:
-    image: &station_image browser-station:local
-    build:
-      context: .
-      args:
-        CHROME_REFRESH: ${CHROME_REFRESH:-stable}
-        FIREFOX_REFRESH: ${FIREFOX_REFRESH:-stable}
-        NODE_IMAGE: ${NODE_IMAGE:-public.ecr.aws/docker/library/node:22-bookworm-slim}
+    image: &station_image jardelcheung/browser-station:latest
+    pull_policy: always
     init: true
     restart: unless-stopped
     user: "0:0"

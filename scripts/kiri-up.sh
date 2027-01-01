@@ -22,4 +22,8 @@ ln -s "$HOME/.docker/cli-plugins" "$config/cli-plugins"
 unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
 export DOCKER_CONFIG="$config"
 export DOCKER_HOST="unix://$HOME/.kiri/run/docker.sock"
-docker compose up -d --build
+case "${1:-}" in
+  "") docker compose up -d ;;
+  dev) docker compose -f docker-compose.dev.yaml up -d --build ;;
+  *) echo "Usage: $0 [dev]" >&2; exit 2 ;;
+esac

@@ -35,7 +35,7 @@ Compose 会读取项目根目录的 .env。首次部署可以复制 .env.example
 - 两种模式都支持省流、均衡和高清。MJPEG 三档分别为 768×480 12 fps、1152×720 20 fps、1440×900 30 fps。切换不会重启远程浏览器，录像和分享仍用 H.264。
 - 通过 SMTP_HOST、SMTP_PORT、SMTP_SECURE、SMTP_USER、SMTP_PASSWORD、SMTP_FROM 配置邮件。587 端口使用 STARTTLS，465 端口设置 SMTP_SECURE=true。发件地址留空时使用邮箱形式的 SMTP_USER。密码建议使用服务商提供的授权码。管理容器需要能访问 SMTP 服务器。本地开发还需 Python 3。
 - 配置后右键工作台标签，选择「邮件通知」，填写一个收件邮箱。持久化标签会同时保存收件邮箱。清空并保存即可取消。管理端每 15 秒检查一次，浏览器无响应、桌面断连或工作台超过 2 分钟没有心跳，连续两次异常才通知。持续故障只通知一次，再次发送至少间隔 5 分钟。主动隐藏、切换和正常关闭不通知。管理服务自身停机或网络中断时无法保证投递。
-- 修改运行时配置后执行 `docker compose up -d --force-recreate`。首次应用代码变更需要加 `--build`。本地直接启动可使用 `node --env-file=.env src/server.js`。
+- 修改运行时配置后执行 `docker compose up -d --force-recreate`。本地源码变更请使用开发配置重新构建。本地直接启动可使用 `node --env-file=.env src/server.js`。
 
 ## Docker Compose 部署
 
@@ -44,16 +44,22 @@ Compose 会读取项目根目录的 .env。首次部署可以复制 .env.example
 在项目目录执行以下命令。
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 ```
 
-基础镜像默认从 Amazon ECR Public 拉取。若当前网络无法访问该仓库，可临时改用 Docker Hub，也可以在项目根目录的 .env 中设置 NODE_IMAGE 为可信镜像的完整地址。镜像需兼容目标 Linux 架构、Node 22 和 Debian Bookworm，包含 node 用户。
+默认的 `docker-compose.yaml` 在启动时从 Docker Hub 拉取 `jardelcheung/browser-station:latest`。本地修改源码后请使用以下开发命令，管理服务和浏览器子容器都会使用本地构建的 `browser-station:local`。请将两个 Compose 文件保存在同一目录。Kiri 用户也可运行 `./scripts/kiri-up.sh dev`。
 
 ```sh
-NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build
+docker compose -f docker-compose.dev.yaml up -d --build
 ```
 
-首次构建需要联网下载依赖和对应架构的浏览器。打开 http://127.0.0.1:3210 ，选择版本并添加标签。局域网设备可用宿主机 IP 或 NAS 主机名替换 127.0.0.1。远程访问 NAS 可通过 SSH 转发，在电脑上执行 `ssh -N -L 3210:127.0.0.1:3210 用户名@NAS地址` 后访问相同网址。
+本地构建时，基础镜像默认从 Amazon ECR Public 拉取。若当前网络无法访问该仓库，可临时改用 Docker Hub，也可以在项目根目录的 .env 中设置 NODE_IMAGE 为可信镜像的完整地址。镜像需兼容目标 Linux 架构、Node 22 和 Debian Bookworm，包含 node 用户。
+
+```sh
+NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose -f docker-compose.dev.yaml up -d --build
+```
+
+打开 http://127.0.0.1:3210 ，选择版本并添加标签。局域网设备可用宿主机 IP 或 NAS 主机名替换 127.0.0.1。远程访问 NAS 可通过 SSH 转发，在电脑上执行 `ssh -N -L 3210:127.0.0.1:3210 用户名@NAS地址` 后访问相同网址。
 
 - `docker compose logs -f station` 查看管理服务日志。
 - `docker compose exec station node scripts/smoke.js` 会创建实际浏览器容器，依次检查镜像内各版本的启动、VNC 控制连接和 H.264/AAC 流。
@@ -63,7 +69,7 @@ NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose up -d --build
 
 ### 资源限制与自动睡眠
 
-在项目根目录的 `.env` 设置以下参数。首次升级运行 `docker compose up -d --build`。以后只改配置可运行 `docker compose up -d --force-recreate`。重建会中断直播和录制，临时标签会丢失。
+在项目根目录的 `.env` 设置以下参数。更新远程镜像运行 `docker compose up -d`。以后只改配置可运行 `docker compose up -d --force-recreate`。重建会中断直播和录制，临时标签会丢失。
 
 ```dotenv
 MAX_BROWSER_TABS=8
@@ -128,7 +134,7 @@ AUTO_SLEEP_MINUTES=0
 
 如果从 Docker Desktop 切换到 Kiri 后提示找不到 docker-credential-desktop，在项目目录执行 `./scripts/kiri-up.sh`。脚本仅为本次构建和启动创建临时 Docker 配置，使用 Kiri 的 osxkeychain 助手和套接字，不修改全局配置，也不继承原配置的私有仓库登录信息或代理设置。
 
-使用 Kiri 提供的 Docker CLI。若终端未加载 PATH，可使用 `"$HOME/.kiri/bin/docker" compose up -d --build`。项目使用 /var/run/docker.sock，容器运行环境也需要支持对应的套接字挂载。Apple Silicon 上如曾设置 DOCKER_DEFAULT_PLATFORM=linux/amd64，请先执行 `unset DOCKER_DEFAULT_PLATFORM` 并重新构建。执行 `docker compose exec station uname -m` 可检查架构，ARM64 应显示 aarch64。
+使用 Kiri 提供的 Docker CLI。若终端未加载 PATH，可使用 `"$HOME/.kiri/bin/docker" compose up -d`。项目使用 /var/run/docker.sock，容器运行环境也需要支持对应的套接字挂载。Apple Silicon 上如曾设置 DOCKER_DEFAULT_PLATFORM=linux/amd64，请先执行 `unset DOCKER_DEFAULT_PLATFORM` 并重新构建。执行 `docker compose exec station uname -m` 可检查架构，ARM64 应显示 aarch64。
 
 ### 本地兼容模式
 
@@ -138,7 +144,7 @@ AUTO_SLEEP_MINUTES=0
 
 两种架构都额外安装构建时的 Mozilla Firefox 正式版。在浏览器地址栏或书签栏打开网站。已有前台画面时，点击新建的 Firefox 标签进入。不要与其他用户共享配置。网站仍可能要求验证或拒绝当前环境。
 
-点击「开启声音」转发当前容器的播放音频，切换标签后需要再次开启。直播流有编码和缓冲延迟。可先尝试 480p。要刷新正式版下载缓存，使用 `FIREFOX_REFRESH=$(date +%Y%m%d) docker compose up -d --build`。重建后按标签的启动方式恢复。
+点击「开启声音」转发当前容器的播放音频，切换标签后需要再次开启。直播流有编码和缓冲延迟。可先尝试 480p。要刷新正式版下载缓存，使用 `FIREFOX_REFRESH=$(date +%Y%m%d) docker compose -f docker-compose.dev.yaml up -d --build`。重建后按标签的启动方式恢复。
 
 ### 时区与时间检查
 
@@ -159,7 +165,7 @@ AUTO_SLEEP_MINUTES=0
 | 均衡 | 1152 × 720 | 16 fps | 1100 kbps |
 | 高清及录像 | 1440 × 900 | 24 fps | 2600 kbps |
 
-更新官方浏览器缓存时，可运行 `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose up -d --build`。本地 npm start 的兼容模式仍使用 JPEG 截图，不提供容器录制。
+更新官方浏览器缓存时，可运行 `CHROME_REFRESH=$(date +%Y%m%d) FIREFOX_REFRESH=$(date +%Y%m%d) docker compose -f docker-compose.dev.yaml up -d --build`。本地 npm start 的兼容模式仍使用 JPEG 截图，不提供容器录制。
 
 ### 临时分享标签画面
 
@@ -171,7 +177,7 @@ AUTO_SLEEP_MINUTES=0
 
 ### Docker 端口映射
 
-默认在所有网络接口发布管理端口 3210 和观看端口 3211。无需指定宿主机 IP。若只允许本机访问，在 compose.yaml 的 station 服务中改为以下配置，然后执行 `docker compose up -d`。
+默认在所有网络接口发布管理端口 3210 和观看端口 3211。无需指定宿主机 IP。若只允许本机访问，在 docker-compose.yaml 的 station 服务中改为以下配置，然后执行 `docker compose up -d`。
 
 ```yaml
 ports:
