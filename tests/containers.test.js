@@ -86,7 +86,7 @@ test('ARM64 uses installed Chromium and Firefox ESR, AMD64 retains the pinned bu
 })
 
 import {EventEmitter} from 'node:events'
-import {findWindow,vncReady,waitFor} from '../src/browser/desktop.js'
+import {findWindow,startControl,vncReady,waitFor} from '../src/browser/desktop.js'
 test('desktop startup accepts a managed window regardless of its class',()=>{
   assert.equal(findWindow('0x0000123 -1 host desktop\n0x0000abc  0 host Chromium'),'0x0000abc')
   assert.equal(findWindow(''),undefined)
@@ -136,4 +136,32 @@ test('temporary desktops open blank and persistent desktops restore sessions',()
   assert.ok(!launchArgs('firefox',true).includes('about:blank'))
   assert.ok(launchArgs('google',true).includes('--restore-last-session'))
   assert.equal(launchArgs('release','custom').at(-1),'about:blank')
+})
+
+test('VNC fallback waits for the old listener to exit and verifies the new greeting',async()=>{
+  const calls=[]
+  const start=(name,args)=>{
+    calls.push(name)
+    if(name==='X0tigervnc')assert.ok(args.includes('-localhost'))
+    const child=new EventEmitter()
+    child.kill=()=>{
+      queueMicrotask(()=>{calls.push('exit');child.emit('exit')})
+      return true
+    }
+    return child
+  }
+  const timeout=async()=>{throw Error('Handshake timed out.')}
+  const primary=await startControl(start,async()=>true)
+  assert.equal(primary.controlServer,'x11vnc')
+  assert.deepEqual(calls,['x11vnc'])
+  calls.length=0
+  const backup=await startControl(start,async(stage,probe)=>{
+    assert.equal(probe,vncReady)
+    calls.push('probe')
+    if(calls.length===2)await timeout()
+  })
+  assert.deepEqual(calls,['x11vnc','probe','exit','X0tigervnc','probe'])
+  assert.equal(backup.controlServer,'TigerVNC')
+  assert.equal(backup.controlWarning,'Handshake timed out.')
+  await assert.rejects(startControl(start,timeout),/x11vnc: Handshake timed out.*TigerVNC: Handshake timed out/)
 })

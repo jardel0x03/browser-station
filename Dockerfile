@@ -49,6 +49,8 @@ RUN set -eu; echo "Chrome release layer: $CHROME_REFRESH"; \
     rm -rf /tmp/chrome.deb /var/lib/apt/lists/*; \
     google-chrome-stable --version; ffmpeg -hide_banner -h encoder=libx264
 ENV STATION_SYSTEM_BROWSERS=1
+RUN apt-get update && apt-get install -y --no-install-recommends tigervnc-scraping-server \
+    && command -v X0tigervnc && rm -rf /var/lib/apt/lists/*
 COPY public ./public
 RUN mkdir -p /home/node/profile && chown node:node /home/node/profile && test -f /usr/share/novnc/core/rfb.js
 COPY src ./src

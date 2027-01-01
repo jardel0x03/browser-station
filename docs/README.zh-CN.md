@@ -64,7 +64,7 @@ NODE_IMAGE=docker.io/library/node:22-bookworm-slim docker compose -f docker-comp
 - `docker compose logs -f station` 查看管理服务日志。
 - `docker compose exec station node scripts/smoke.js` 会创建实际浏览器容器，依次检查镜像内各版本的启动、VNC 控制连接和 H.264/AAC 流。
 - `docker compose down` 停止服务。重启会清理同项目遗留的浏览器容器，并用原有数据卷恢复持久化标签。请保留 Compose 项目名和数据卷。
-- 仅运行一个管理服务实例，每个实例默认最多 8 个浏览器。浏览器容器在项目网络上通信，使用独立随机令牌，不发布宿主机端口。每个浏览器容器启动 Xvfb、Openbox、桌面版 Chrome 或 Firefox 和仅监听回环地址的 x11vnc。桌面分辨率 1440 × 900。noVNC 仅负责键鼠输入，画面和声音通过已登录的 HTTP 流接收。
+- 仅运行一个管理服务实例，每个实例默认最多 8 个浏览器。浏览器容器在项目网络上通信，使用独立随机令牌，不发布宿主机端口。每个浏览器容器启动 Xvfb、Openbox、桌面版 Chrome 或 Firefox 和仅监听回环地址的 x11vnc。桌面分辨率 1440 × 900。若 x11vnc 握手超时，将切换到仅监听回环地址的 TigerVNC。备用模式每秒最多额外传输一帧，可能增加带宽占用。noVNC 负责键鼠输入，画面和声音通过已登录的 HTTP 流接收。
 - 默认跟随 Docker 主机架构构建，浏览器容器跟随管理镜像架构。ARM64 和 AMD64 都提供 Google Chrome 官方稳定版、Chromium、Firefox 正式版和 Firefox ESR。AMD64 额外保留固定版本的 Chrome for Testing 和 Firefox。不支持 32 位 ARM。
 
 ### 资源限制与自动睡眠

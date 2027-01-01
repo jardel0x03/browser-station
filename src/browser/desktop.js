@@ -27,7 +27,7 @@ function launch(command,args){
     process.stderr.write(chunk)
   })
   function failed(reason){
-    if(stopping)return
+    if(stopping || child.killed)return
     if(ready)process.exit(1)
     bootFailure??=Error(command+' '+reason+' '+last.trim().slice(-180))
   }
@@ -67,6 +67,31 @@ export function vncReady(dial=connect){
     })
   })
 }
+export async function startControl(start=launch,wait=waitFor){
+  // Both servers are private to the worker. Only one may own port 5900.
+  const primary=start('x11vnc',['-display',':99','-listen','127.0.0.1','-no6','-nolookup','-rfbport','5900',
+    '-forever','-shared','-nopw','-xkb','-nofb'])
+  try{
+    await wait('VNC handshake',vncReady,6000)
+    return {controlServer:'x11vnc'}
+  }catch(error){
+    if(bootFailure || stopping)throw error
+    // Wait for the listener to close before probing the replacement.
+    await new Promise((resolve,reject)=>{
+      primary.once('exit',resolve)
+      if(!primary.kill('SIGKILL'))reject(error)
+    })
+    start('X0tigervnc',['-display',':99','-localhost','-UseIPv6=0','-rfbport','5900',
+      '-SecurityTypes','None','-AlwaysShared','-FrameRate','1'])
+    try{
+      await wait('VNC handshake',vncReady,6000)
+    }catch(fallback){
+      throw Error('x11vnc: '+error.message+'; TigerVNC: '+fallback.message)
+    }
+    return {controlServer:'TigerVNC',controlWarning:error.message}
+  }
+}
+
 const check=(cmd,...args)=>run(cmd,args,{env,timeout:900,killSignal:'SIGKILL'})
 export function findWindow(list){
   // One browser per isolated X display. Match managed windows even if WM_CLASS differs.
@@ -112,21 +137,19 @@ export async function startDesktop(browser,version,restore=false){
   }catch(error){console.warn('Audio service is not ready',error.message)}
   currentBrowser={browser,executable}
   if(restore && !isChromium(browser))await firefoxRestore(profile)
-  // The bridge and readiness probe both use IPv4 loopback inside the worker.
-  launch('x11vnc',['-display',':99','-listen','127.0.0.1','-no6','-nolookup','-rfbport','5900',
-    '-forever','-shared','-nopw','-xkb','-nofb'])
+  const control=startControl()
   browserProcess=launch(executable,launchArgs(browser,restore))
-  const [window]=await Promise.all([
+  const [window,controlInfo]=await Promise.all([
     waitFor(labels[browser]+' window',async()=>{
       const {stdout}=await check('wmctrl','-l')
       return findWindow(stdout)
     },15000),
-    waitFor('VNC handshake',vncReady,15000)
+    control
   ])
   await check('wmctrl','-i','-r',window,'-b','add,maximized_vert,maximized_horz').catch(()=>{})
   if(bootFailure)throw bootFailure
   ready=true
-  return {id:'desktop',version:labels[browser]+' '+version}
+  return {id:'desktop',...controlInfo,version:labels[browser]+' '+version}
 }
 
 export async function visit(value){

@@ -120,6 +120,7 @@ export function createPool({image,network,limits=resourceLimits(),engine=socketR
       }
       stage="Start desktop"
       const opened=await call(worker,{action:'open',browser,version,restore:!!volume})
+      if(opened.controlWarning)console.warn(worker.name,'Switched to',opened.controlServer,opened.controlWarning)
       worker.inner=opened.id
       return {id,version:opened.version,revision:opened.revision}
     }catch(error){

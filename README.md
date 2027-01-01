@@ -76,7 +76,7 @@ Limits apply to each worker individually and do not reserve capacity. Leave head
 
 ## Desktops and persistence
 
-The manager and workers use the same image on a private project network. Workers run as node without socket access or published ports. Chromium-based workers use SYS_ADMIN for the browser sandbox. Each desktop runs Xvfb at 1440 × 900, Openbox and loopback-only x11vnc. noVNC sends input. Authenticated HTTP streams carry video and audio. Workers can access the host network's services. Use older pinned builds only for trusted test pages.
+The manager and workers use the same image on a private project network. Workers run as node without socket access or published ports. Chromium-based workers use SYS_ADMIN for the browser sandbox. Each desktop runs Xvfb at 1440 × 900, Openbox and loopback-only x11vnc. If the x11vnc greeting times out, the worker switches to loopback-only TigerVNC on the same display. This fallback can use extra bandwidth because it sends framebuffer updates at up to one frame per second. noVNC sends input. Authenticated HTTP streams carry video and audio. Workers can access the host network's services. Use older pinned builds only for trusted test pages.
 
 AMD64 and ARM64 builds target Google Chrome stable, Chromium, Firefox release and Firefox ESR. AMD64 additionally offers pinned Chrome for Testing and Firefox builds. The image follows the Docker host architecture. 32-bit ARM is unsupported.
 
