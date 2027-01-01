@@ -79,6 +79,14 @@
 <button id="start" class="icon" title="Add browser" data-i18n-title="addBrowser" aria-label="Add browser" data-i18n-aria-label="addBrowser" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
 </article>
 <div id="desktop" hidden></div>
+<div id="tabLoading" role="status" aria-live="polite" aria-atomic="true" hidden>
+  <div class="loadingCard">
+    <span class="logo" aria-hidden="true"><span class="smile"></span></span>
+    <b id="loadingTitle"></b>
+    <span id="loadingStep"></span>
+    <span class="loadingTrack" aria-hidden="true"></span>
+  </div>
+</div>
 <img hidden tabindex="0" draggable="false" alt="Remote browser screen" data-i18n-alt="remoteScreen">
 </section>
 <aside id="clockStatus" hidden aria-live="polite"></aside>

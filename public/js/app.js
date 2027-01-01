@@ -20,6 +20,22 @@ const tabs=[]
 let persistence=false
 let active,timer,RFB,connection,reconnect
 const desktop=$('#desktop')
+const loading=$('#tabLoading')
+let loadingTab,viewRevision=0,streamRevision=0
+function showLoading(tab,step){
+  if(loadingTab && loadingTab!==tab)loadingTab.el.removeAttribute('aria-busy')
+  loadingTab=tab
+  loading.hidden=!tab
+  if(!tab)return
+  tab.el.setAttribute('aria-busy','true')
+  $('#loadingTitle').textContent=tab.label.textContent
+  localized($('#loadingStep'),step)
+}
+function pendingRestore(){
+  if(active)return
+  const tab=tabs.find(t=>t.lifecycle==='starting'&&!t.hidden)
+  showLoading(tab,'restoreTab')
+}
 const sound=$('#sound')
 let playDesktop,video,stopVideo,videoRetry
 const quality=$('#quality'),streamMode=$('#streamMode')
@@ -61,6 +77,7 @@ sound.onclick=async()=>{
   }
 }
 function resetStream(){
+  streamRevision++
   soundRequest++
   clearTimeout(videoRetry)
   if(video)video.onplaying=null
@@ -94,18 +111,21 @@ function stream(tab){
   resetStream()
   if(!video || !playDesktop || !tab)return
   const level=quality.value||'normal'
-  setFooter('stream')
+  const revision=streamRevision
+  showLoading(tab,'firstFrame')
   const current=video
   const images=useImages()
   current.hidden=images
   const ready=()=>{
-    if(current!==video)return
+    if(current!==video || revision!==streamRevision || tab!==active)return
+    showLoading(null)
     tab.broken=false
     state(tab,'running')
     setFooter('stream')
   }
   const retry=()=>{
-    if(current!==video)return
+    if(current!==video || revision!==streamRevision || tab!==active)return
+    showLoading(tab,images?'imageReconnect':'videoReconnect')
     tab.broken=true
     state(tab,'stalled')
     setFooter(images?'imageReconnect':'videoReconnect')
@@ -147,7 +167,7 @@ streamMode.onchange=()=>{
   stream(active)
   connection?.focus()
 }
-function display(tab){
+function display(tab,step='connecting'){
   mute()
   resetStream()
   video=null
@@ -159,6 +179,7 @@ function display(tab){
   desktop.replaceChildren()
   desktop.hidden=!tab
   if(!tab)return
+  showLoading(tab,step)
   setFooter('connecting')
   const protocol=location.protocol==='https:'?'wss:':'ws:'
   const screen=document.createElement('div')
@@ -184,6 +205,7 @@ function display(tab){
     mute()
     resetStream()
     tab.broken=true
+    showLoading(tab,'reconnecting')
     setFooter('reconnecting')
     state(tab,'stalled')
     reconnect=setTimeout(()=>{if(active===tab)display(tab)},2500)
@@ -267,7 +289,7 @@ async function monitor(){
           updateTabTitle(t)
           if(active===t && !running(t))select(available())
           else if(!active && running(t) && !t.hidden)select(t)
-          else if(!active)setFooter('default')
+          else if(!active){setFooter('default');pendingRestore()}
         }
         t.clock=Number.isFinite(result?.now)?clockReading(result,start,end):null
         state(t,result?.state||result)
@@ -317,6 +339,9 @@ hide.onclick=()=>{
   else saveLayout()
 }
 function select(tab){
+  viewRevision++
+  const switching=active && tab && active!==tab
+  showLoading(null)
   if(editor.open)editor.close()
   closePicker()
   if(active!==tab && active)active.broken=false
@@ -335,16 +360,19 @@ function select(tab){
   $('article').hidden=!!tabs.length
   form.hidden=!!RFB || !tab
   $("#closePopup").hidden=!(tab?.depth>1)
+  img.onload=null
   img.hidden=true
   img.removeAttribute('src')
   input.value=tab?.url||''
   setFooter('default')
+  if(!tab)pendingRestore()
+  const step=switching?'switchTab':'connecting'
   if(RFB){
     tab?.el.scrollIntoView({block:'nearest'})
-    display(tab)
+    display(tab,step)
     return
   }
-  if(tab){tab.el.scrollIntoView({block:'nearest'}); input.focus();input.select()}
+  if(tab){showLoading(tab,step);tab.el.scrollIntoView({block:'nearest'}); input.focus();input.select()}
 }
 $('#start').onclick=()=>add.click()
 add.onclick=()=>openTab()
@@ -377,18 +405,19 @@ async function openTab(){
   finally{add.classList.remove('busy');add.removeAttribute('aria-busy');add.disabled=false;iconLabel(add,'addBrowser');$('#start').disabled=false}
 }
 async function refresh(){
-  const tab=active
+  const tab=active,revision=viewRevision
   if(tab && !tab.answering && !editor.open && !document.hidden && !tab.fetching && tab.el.dataset.state!=='sleeping'){
     tab.fetching=true
     try{
       const frame=await api('frame',{id:tab.id,quality:quality.value})
-      if(tab===active && !frame.changed){
+      if(tab===active && revision===viewRevision && !frame.changed){
         const switched=frame.revision!==tab.revision
         tab.revision=frame.revision
         tab.depth=frame.depth
         $('#closePopup').hidden=!(tab.depth>1)
         if(switched){closePicker();input.blur()}
         if(frame.dialog){
+          showLoading(null)
           closePicker()
           if(editor.open)editor.close()
           edit(frame.dialog,true)
@@ -396,6 +425,12 @@ async function refresh(){
           return
         }
         if(switched && editor.open)editor.close()
+        if(loadingTab===tab){
+          img.onload=()=>{
+            if(tab===active && revision===viewRevision)showLoading(null)
+            img.onload=null
+          }
+        }
         img.src='data:image/jpeg;base64,'+frame.image
         img.hidden=false
         if(switched) img.focus()
@@ -407,7 +442,7 @@ async function refresh(){
         state(tab,'running')
       }
     }catch(e){
-      if(active===tab && !tab.failed){warn(e);tab.failed=true}
+      if(active===tab && revision===viewRevision && !tab.failed){showLoading(null);warn(e);tab.failed=true}
     } finally {tab.fetching=false}
   }
 }
@@ -595,10 +630,14 @@ async function changeTab(tab,action,purge=false){
   if(!tab || tab.busy)return
   if(['sleep','restart'].includes(action) && !window.confirm(t('stopSharingConfirm')))return
   const wasActive=active===tab
+  const revision=action==='wake'?++viewRevision:viewRevision
   tab.busy=true
   tab.change=(tab.change||0)+1
   state(tab,'starting')
   if(wasActive && RFB){display(null);setFooter('tabBusy')}
+  if(wasActive || (!active && action==='wake')){
+    showLoading(tab,action==='wake'?'wakeTab':action==='restart'?'restartTab':'tabBusy')
+  }
   try{
     const result=await api(action,{id:tab.id,purge})
     if(action==='close')return unmount(tab)
@@ -606,10 +645,11 @@ async function changeTab(tab,action,purge=false){
     Object.assign(tab,result)
     updateTabTitle(tab)
     state(tab,lifecycleState(tab))
-    if(action==='wake' || (active===tab && running(tab)))select(tab)
-    else if(active===tab || !active)select(available())
+    if((action==='wake' && revision===viewRevision) || (active===tab && running(tab)))select(tab)
+    else if(active===tab || (!active && action!=='wake'))select(available())
   }catch(error){
     state(tab,'stalled')
+    if(loadingTab===tab)showLoading(null)
     if(active===tab && RFB)display(tab)
     warn(error)
   }finally{
@@ -683,7 +723,10 @@ function mountTab(tab){
   el.classList.toggle('subscribed',!!tab.email)
   el.onclick=e=>{
     if(e.target===close||tab.busy)return
-    if(running(tab))select(tab)
+    if(running(tab)){
+      if(tab!==active)select(tab)
+      else viewRevision++
+    }
     else if(['sleeping','failed'].includes(tab.lifecycle))changeTab(tab,'wake')
   }
   const close=document.createElement('button')
@@ -956,6 +999,7 @@ document.addEventListener('languagechange',()=>{
     $('#shareName').textContent=sharing.label.textContent
     renderExpiry()
   }
+  if(loadingTab)$('#loadingTitle').textContent=loadingTab.label.textContent
   setFooter(footerMode)
   renderBooks(savedBooks)
   updateRecording()

@@ -62,9 +62,13 @@ test('opening in background, hiding and restoring tabs',async()=>{
   await add.onclick()
   assert.equal($('#tabTitle').value,'')
   await refresh()
+  assert.equal($('#tabLoading').hidden,false)
+  img.onload()
+  assert.equal($('#tabLoading').hidden,true)
   const original=img.src
   const opening=add.onclick()
   assert.equal(add.disabled,true)
+  assert.equal($('#tabLoading').hidden,true)
   assert.equal(img.hidden,false)
   await opening
   await refresh()
@@ -150,10 +154,10 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
     disconnect(){this.closed=true}
   }
   const actions=[]
-  let id=0,record
+  let id=0,record,restoring=false,finishRestore
   const fetch=async(url,init)=>({json:async()=>{
     if(url==='/versions')return {chrome:['137'],release:['151.0'],labels:{release:'Firefox 正式版'},desktop:true,h264:true,persistence:true,
-      tabs:opened.map(({profile,customTitle},index)=>({profile,customTitle,id:index+1,version:'Firefox'}))}
+      tabs:restoring?[{id:1,customTitle:'Live',version:'Firefox',lifecycle:'starting'}]:opened.map(({profile,customTitle},index)=>({profile,customTitle,id:index+1,version:'Firefox'}))}
     const request=JSON.parse(init.body)
     if(request.action==='resources')return {maxTabs:10,threshold:85,metrics:{cpu:30,used:2**30,total:2**31,percent:50}}
     actions.push(request)
@@ -164,6 +168,9 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
     if(request.action==='sleep')return {lifecycle:'sleeping'}
     if(request.action==='wake')return {lifecycle:'running'}
     if(['close','logout'].includes(request.action))return {}
+    if(request.action==='status' && restoring)return new Promise(resolve=>{
+      finishRestore=()=>resolve([{lifecycle:'running',state:'running'}])
+    })
     if(request.action==='status')return request.ids.map(()=>'running')
     if(request.action==='records')return record?[{...record}]:[]
     if(request.action==='record')return record={id:'clip',label:'Demo',tab:request.id,state:'recording',started:Date.now()-75000}
@@ -195,15 +202,24 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   assert.equal(opened[0].browser,'release')
   assert.equal(opened[0].profile,'stream')
   assert.equal(streams[0].url,'/stream/1/normal')
+  assert.equal($('#tabLoading').hidden,false)
+  assert.equal($('#loadingTitle').textContent,'Live')
+  assert.equal($('#loadingStep').textContent,'Waiting for the first frame…')
+  const previousReady=streams[0].video.onplaying
   $('#quality').value='low'
   $('#quality').onchange()
   assert.ok(streams[0].closed)
   assert.equal(streams[1].url,'/stream/1/low')
+  previousReady()
+  assert.equal($('#tabLoading').hidden,false)
+  streams[1].video.onplaying()
+  assert.equal($('#tabLoading').hidden,true)
   await $('#sound').onclick()
   assert.equal(streams[1].video.muted,false)
   $('#profile').value=''
   await $('#add').onclick()
   assert.equal(clients.length,1)
+  assert.equal($('#tabLoading').hidden,true)
   assert.equal(clients[0].url,'ws://localhost:3210/desktop/1')
   assert.ok(!clients[0].closed)
   await $('#record').onclick()
@@ -224,7 +240,9 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   const frame=$('#desktop').children.at(-1)
   assert.equal(frame.src,'/stream/1/mjpeg/low')
   assert.equal(streams[1].video.src,'/stream/1/audio/normal')
+  assert.equal($('#tabLoading').hidden,false)
   frame.onload()
+  assert.equal($('#tabLoading').hidden,true)
   assert.match($('footer').textContent,/MJPEG/)
   $('#quality').value='high'
   $('#quality').onchange()
@@ -242,7 +260,13 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   assert.ok(clients[0].closed)
   assert.ok(streams[1].closed)
   assert.match(clients[1].url,/desktop\/2$/)
+  const staleReady=streams.at(-1).video.onplaying
   first.onclick({target:first})
+  staleReady()
+  assert.equal($('#tabLoading').hidden,false)
+  assert.equal($('#loadingTitle').textContent,'Live')
+  streams.at(-1).video.onplaying()
+  assert.equal($('#tabLoading').hidden,true)
   assert.ok(clients[1].closed)
   assert.equal(clients[2].url,clients[0].url)
   first.oncontextmenu({preventDefault(){}})
@@ -276,8 +300,15 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   await $('#sleepTab').onclick()
   assert.equal(restored.dataset.state,'sleeping')
   assert.match(clients.at(-1).url,/desktop\/2$/)
+  streams.at(-1).video.onplaying()
   restored.oncontextmenu({preventDefault(){}})
-  await $('#sleepTab').onclick()
+  const waking=$('#sleepTab').onclick()
+  assert.equal(restored.dataset.state,'starting')
+  assert.equal($('#tabLoading').hidden,true)
+  await waking
+  assert.equal($('#tabLoading').hidden,false)
+  streams.at(-1).video.onplaying()
+  assert.equal($('#tabLoading').hidden,true)
   assert.equal(restored.dataset.state,'running')
   assert.match(clients.at(-1).url,/desktop\/1$/)
   restored.children[1].onclick()
@@ -290,6 +321,21 @@ test('desktop mode preserves tabs, selection and recording across reloads and st
   await $('#logout').onclick()
   assert.deepEqual(actions.filter(item=>item.action==='close'),[{id:1,purge:false,action:'close'}])
   assert.equal(actions.at(-1).action,'logout')
+
+  restoring=true
+  elements.clear()
+  $('#engine').options=[]
+  $('#engine').add=option=>$('#engine').options.push(option)
+  $('#version').options=[]
+  load()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal($('#loadingStep').textContent,'Restoring browser session…')
+  assert.equal($('#tabLoading').hidden,false)
+  finishRestore()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal($('#loadingStep').textContent,'Waiting for the first frame…')
+  streams.at(-1).video.onplaying()
+  assert.equal($('#tabLoading').hidden,true)
 })
 
 test('clock warning accounts for request delay and detects positive and negative drift',()=>{
